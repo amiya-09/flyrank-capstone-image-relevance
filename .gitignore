@@ -14,3 +14,5 @@ node_modules/
 .devin/
 .windsurf/
 skills-lock.json
+
+dist/

@@ -1,0 +1,55 @@
+# docker compose up  ->  Postgres starts, the tables are brought up to date, then the app starts.
+# The username and password are for local use only, and Postgres is only reachable from this machine.
+name: flyrank-image-relevance
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: image_relevance
+    ports:
+      # 5433 on your machine, so it does not clash with a Postgres you already run on 5432.
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./docker/create-test-database.sql:/docker-entrypoint-initdb.d/create-test-database.sql:ro
+    healthcheck:
+      # -h makes this wait for the real server, not the temporary one Postgres uses during set-up.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U app -d image_relevance"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    build:
+      context: .
+      target: migrate
+    environment:
+      DATABASE_URL: postgresql://app:app@db:5432/image_relevance
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    build:
+      context: .
+      target: app
+    environment:
+      DATABASE_URL: postgresql://app:app@db:5432/image_relevance
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  db-data:
