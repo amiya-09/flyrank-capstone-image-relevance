@@ -9,7 +9,7 @@ The files in `src/` were only one-line comments, so nothing could run yet.
 
 **What I built.** The app now starts. It checks its settings first, connects to Postgres, and has
 one endpoint, `GET /health`, which tells you if the app and the database are working. Errors come
-back as clean JSON. `docker compose up` is meant to start all of it.
+back as clean JSON. `docker compose up` starts all of it with one command.
 
 **Where AI helped.** I used an AI assistant to plan the build order and to write most of the code in
 this piece. I read the plan and agreed to it before any code was written.
