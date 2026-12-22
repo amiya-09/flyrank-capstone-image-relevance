@@ -10,8 +10,8 @@ services:
       POSTGRES_PASSWORD: app
       POSTGRES_DB: image_relevance
     ports:
-      # 5433 on your machine, so it does not clash with a Postgres you already run on 5432.
-      - "127.0.0.1:5433:5432"
+      # 5440 on your machine, because 5432 and 5433 are often taken by other projects.
+      - "127.0.0.1:5440:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
       - ./docker/create-test-database.sql:/docker-entrypoint-initdb.d/create-test-database.sql:ro

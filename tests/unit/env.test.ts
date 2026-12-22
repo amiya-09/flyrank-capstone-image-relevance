@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { InvalidEnvError, loadEnv } from "../../src/config/env.js";
 
-const valid = { DATABASE_URL: "postgresql://app:pw@localhost:5433/image_relevance" };
+const valid = { DATABASE_URL: "postgresql://app:pw@localhost:5440/image_relevance" };
 
 function errorFrom(source: Record<string, string>): InvalidEnvError {
   try {
