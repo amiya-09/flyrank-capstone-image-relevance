@@ -1,0 +1,111 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Post {
+  id             String          @id @default(uuid())
+  title          String
+  content        String
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  postVector     PostVector?
+  matchDecisions MatchDecision[]
+}
+
+model ImageMetadata {
+  id          String   @id @default(uuid())
+  imageId     String   @unique
+  image       Image    @relation(fields: [imageId], references: [id])
+  subject     String
+  category    String
+  attributes  String[]
+  caption     String
+  confidence  Float
+  isFlagged   Boolean
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  imageVector    ImageVector?
+  matchDecisions MatchDecision[]
+}
+
+model ImageVector {
+  id        String        @id @default(uuid())
+  imageId   String        @unique
+  image     ImageMetadata @relation(fields: [imageId], references: [id])
+  embedding Float[]
+  createdAt DateTime      @default(now())
+}
+
+model PostVector {
+  id        String   @id @default(uuid())
+  postId    String   @unique
+  post      Post     @relation(fields: [postId], references: [id])
+  embedding Float[]
+  createdAt DateTime @default(now())
+}
+
+enum MatchStatus {
+  SUGGESTED
+  REJECTED
+  NO_MATCH
+}
+
+model MatchDecision {
+  id              String         @id @default(uuid())
+  postId          String
+  imageId         String?
+  status          MatchStatus
+  reason          String
+  similarityScore Float?
+  createdAt       DateTime       @default(now())
+  post            Post           @relation(fields: [postId], references: [id])
+  image           ImageMetadata? @relation(fields: [imageId], references: [id])
+  reviewActions   ReviewAction[]
+
+  @@index([postId])
+  @@index([imageId])
+  @@index([status])
+}
+
+enum ReviewStatus {
+  APPROVED
+  REJECTED
+}
+
+model ReviewAction {
+  id           String        @id @default(uuid())
+  decisionId   String
+  decision     MatchDecision @relation(fields: [decisionId], references: [id])
+  reviewStatus ReviewStatus
+  note         String?
+  reviewedBy   String?
+  reviewedAt   DateTime      @default(now())
+}
+
+enum TaggingStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  NEEDS_RETAGGING
+}
+
+model Image {
+  id            String         @id @default(uuid())
+  imagePath     String
+  taggingStatus TaggingStatus  @default(PENDING)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  metadata      ImageMetadata?
+}
