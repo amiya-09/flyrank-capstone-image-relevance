@@ -51,3 +51,25 @@ nothing would change. When we tried it with the same file added twice, that was 
 tables were left behind and the migration could not run again. Its first fix worked but hid the real
 error message. The final version does the one step that can fail first, so a failure changes nothing
 and says exactly what is wrong. A test now checks this.
+
+## Piece 2: images, posts and answer key
+
+**What I built.** The things the system will be tested on: 50 free photos, 24 short blog posts, and an
+answer key that says which photos are right for each post. One command puts the photos and posts into
+the database. There is still no AI in the app.
+
+**Choices I agreed to before anything was collected.** The photos have plain names like
+`image-017.jpg`, so a file name can never give the answer away. The answer key is a separate file the
+app never loads. Six posts have no right photo on purpose, because saying "no confident match" is
+part of the job. And half the posts are kept back for the final score, so I can't tune the system on
+the same posts I grade it with.
+
+**Where AI helped.** It found the photos on Unsplash, wrote the 24 posts, and wrote the seed command
+and its tests. It also built me a small page that showed each post next to all 50 photos.
+
+**What I did myself.** I typed the subject of every post and picked its right photos on that page. The
+AI did not suggest any answers, because then it would be marking its own homework.
+
+**Where AI was wrong.** It found photos by their titles, and the titles are not always right. One
+called "standing wolf near tree" looks like a coyote. It was left out after looking at the picture
+itself, because a wrong photo in the data would have made the score wrong too.

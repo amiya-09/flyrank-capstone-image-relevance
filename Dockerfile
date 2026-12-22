@@ -18,6 +18,8 @@ COPY package.json package-lock.json ./
 # Prisma's client lists its command line tool as optional, so leave that out as well.
 RUN npm ci --omit=dev --omit=optional && npm cache clean --force
 COPY --from=build /app/dist ./dist
+# The demo photos and posts. The answer key is left out by .dockerignore.
+COPY data ./data
 USER node
 EXPOSE 3000
 CMD ["node", "dist/src/server.js"]

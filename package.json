@@ -19,6 +19,8 @@
     "pretest": "prisma generate",
     "test": "vitest run",
     "db:migrate": "prisma migrate deploy",
+    "predb:seed": "prisma generate",
+    "db:seed": "tsx src/jobs/seed.ts",
     "test:unit": "vitest run --project unit"
   },
   "dependencies": {
