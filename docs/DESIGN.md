@@ -103,4 +103,5 @@ The AI clients sit behind an interface, so changing Gemini for a local model doe
 **It is not an image search engine.** It gives one careful answer for one post, or none.
 
 It also serves one image library and has no customer accounts, so there is no tenant separation. The
-labelled answers used for the eval stay in a file, not in the database, so the matcher cannot see them.
+labelled answers used for the eval stay in a file (`eval/answer-key.json`), not in the database, so
+the matcher cannot see them.

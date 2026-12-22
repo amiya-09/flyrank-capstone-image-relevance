@@ -1,7 +1,7 @@
 # Read by the FlyRank evaluator. Updated as each piece is built.
 name: flyrank-capstone-image-relevance
 run: docker compose up --build
-seed: null # Not built yet. The demo images and posts arrive in piece 2.
+seed: docker compose run --rm --build seed
 test: npm ci && docker compose up -d --wait db && npm test
 base_url: http://localhost:3000
 endpoints:

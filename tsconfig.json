@@ -16,5 +16,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "tests", "generated", "*.config.ts"]
+  "include": ["src", "eval", "tests", "generated", "*.config.ts"]
 }

@@ -6,9 +6,9 @@ If nothing fits, it says "no confident match" and explains why.
 
 FlyRank backend capstone by Amiya Singh.
 
-> **Status: the skeleton, the design and the database tables are done. The features are not.** Today
-> the app starts, connects to its database and answers `GET /health`. The parts marked *planned*
-> below do not exist yet.
+> **Status: the skeleton, the design, the database tables and the demo data are done. The features are
+> not.** Today the app starts, answers `GET /health`, and has 50 photos and 24 posts to work with. The
+> parts marked *planned* below do not exist yet.
 
 ## Run it
 
@@ -26,7 +26,14 @@ curl http://localhost:3000/health
 # {"status":"ok","checks":{"app":"ok","database":"ok"}}
 ```
 
-There is no demo data yet, so there is no seed step.
+Then load the demo photos and posts:
+
+```sh
+docker compose run --rm --build seed
+```
+
+Running it again adds nothing twice and never changes what is already there. To start again from an
+empty database, use `docker compose down -v` first.
 
 `docker compose down` stops it. Add `-v` to delete the database as well.
 
@@ -48,6 +55,7 @@ npm test
 cp .env.example .env
 docker compose up -d --wait db
 npm run db:migrate
+npm run db:seed      # the demo photos and posts
 npm run dev          # restarts when a file changes
 ```
 
@@ -92,9 +100,31 @@ Every error has the same shape:
 { "error": { "code": "NOT_FOUND", "message": "No route for GET /nope" } }
 ```
 
+## The demo data
+
+| Where | What |
+|---|---|
+| `data/images/` | 50 photos, up to 800 pixels a side: red foxes, wolves, dogs, bears, deer, other animals, everyday things, and a few unclear shots |
+| `data/images.json` | Who took each photo and where it came from |
+| `data/posts.json` | 24 short posts, each with the subject I typed in |
+| `eval/answer-key.json` | Which photos I say are right for each post, or none |
+
+- **The names give nothing away.** A photo is called `image-017.jpg`, not `wolf.jpg`, so a match has
+  to come from what is in the picture.
+- **The app cannot see the answers.** The answer key is outside `src/` and `data/`, it is not in the
+  Docker image, and the seed command does not load it.
+- **Half the posts are kept back.** 12 are for tuning the thresholds and 12 are only for the final
+  score, so the score is not measured on the posts I tuned with. For some posts, the right answer is
+  "no confident match".
+
+The photos are from [Unsplash](https://unsplash.com) under the
+[Unsplash License](https://unsplash.com/license). The MIT licence of this repo covers the code, not
+the photos. Thank you to every photographer named in [data/images.json](data/images.json).
+
 ## Limitations
 
-- No image, matching or review features yet. See the status note above.
+- No tagging, matching or review features yet. See the status note above.
+- The answer key is one person's judgement, on a small and mostly animal set of photos.
 - The database password in `docker-compose.yml` is for local use only. Postgres and the app are
   reachable only from your own machine.
 

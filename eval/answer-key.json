@@ -1,0 +1,199 @@
+[
+  {
+    "post": "teach-your-dog-to-come-when-called",
+    "split": "tune",
+    "correctImages": [
+      "image-004.jpg",
+      "image-035.jpg",
+      "image-046.jpg",
+      "image-049.jpg"
+    ]
+  },
+  {
+    "post": "emperor-penguin-fathers",
+    "split": "test",
+    "correctImages": []
+  },
+  {
+    "post": "fix-a-dripping-tap",
+    "split": "tune",
+    "correctImages": []
+  },
+  {
+    "post": "cycling-to-work-for-beginners",
+    "split": "tune",
+    "correctImages": [
+      "image-007.jpg"
+    ]
+  },
+  {
+    "post": "brown-bears-and-the-salmon-run",
+    "split": "tune",
+    "correctImages": [
+      "image-010.jpg",
+      "image-023.jpg",
+      "image-028.jpg",
+      "image-038.jpg"
+    ]
+  },
+  {
+    "post": "better-pour-over-coffee",
+    "split": "test",
+    "correctImages": [
+      "image-002.jpg",
+      "image-037.jpg"
+    ]
+  },
+  {
+    "post": "raccoons-and-your-bins",
+    "split": "test",
+    "correctImages": []
+  },
+  {
+    "post": "fennec-fox-ears",
+    "split": "test",
+    "correctImages": []
+  },
+  {
+    "post": "how-much-exercise-does-a-dog-need",
+    "split": "test",
+    "correctImages": [
+      "image-001.jpg",
+      "image-004.jpg",
+      "image-021.jpg",
+      "image-035.jpg",
+      "image-046.jpg",
+      "image-049.jpg"
+    ]
+  },
+  {
+    "post": "how-sea-turtles-find-their-beach",
+    "split": "tune",
+    "correctImages": []
+  },
+  {
+    "post": "the-arctic-foxs-white-coat",
+    "split": "tune",
+    "correctImages": [
+      "image-045.jpg"
+    ]
+  },
+  {
+    "post": "your-first-sourdough-loaf",
+    "split": "test",
+    "correctImages": [
+      "image-008.jpg",
+      "image-015.jpg"
+    ]
+  },
+  {
+    "post": "polar-bears-and-sea-ice",
+    "split": "test",
+    "correctImages": [
+      "image-022.jpg",
+      "image-025.jpg"
+    ]
+  },
+  {
+    "post": "how-red-foxes-hunt-in-winter",
+    "split": "tune",
+    "correctImages": [
+      "image-005.jpg",
+      "image-009.jpg",
+      "image-016.jpg",
+      "image-030.jpg",
+      "image-033.jpg",
+      "image-048.jpg"
+    ]
+  },
+  {
+    "post": "why-deer-grow-new-antlers",
+    "split": "tune",
+    "correctImages": [
+      "image-003.jpg",
+      "image-024.jpg",
+      "image-026.jpg",
+      "image-032.jpg",
+      "image-041.jpg"
+    ]
+  },
+  {
+    "post": "why-cats-sleep-so-much",
+    "split": "tune",
+    "correctImages": [
+      "image-017.jpg",
+      "image-047.jpg"
+    ]
+  },
+  {
+    "post": "life-inside-a-wolf-pack",
+    "split": "tune",
+    "correctImages": [
+      "image-011.jpg",
+      "image-019.jpg",
+      "image-029.jpg",
+      "image-039.jpg",
+      "image-040.jpg",
+      "image-042.jpg"
+    ]
+  },
+  {
+    "post": "set-up-a-small-home-office",
+    "split": "tune",
+    "correctImages": [
+      "image-027.jpg",
+      "image-036.jpg"
+    ]
+  },
+  {
+    "post": "foxes-in-the-city",
+    "split": "test",
+    "correctImages": [
+      "image-005.jpg",
+      "image-009.jpg",
+      "image-016.jpg",
+      "image-030.jpg",
+      "image-033.jpg",
+      "image-048.jpg"
+    ]
+  },
+  {
+    "post": "vulpes-vulpes-species-profile",
+    "split": "test",
+    "correctImages": [
+      "image-005.jpg",
+      "image-009.jpg",
+      "image-016.jpg",
+      "image-030.jpg",
+      "image-033.jpg",
+      "image-048.jpg"
+    ]
+  },
+  {
+    "post": "red-pandas-are-not-pandas",
+    "split": "tune",
+    "correctImages": []
+  },
+  {
+    "post": "how-owls-fly-silently",
+    "split": "test",
+    "correctImages": [
+      "image-018.jpg",
+      "image-043.jpg"
+    ]
+  },
+  {
+    "post": "why-wolves-howl",
+    "split": "test",
+    "correctImages": [
+      "image-042.jpg"
+    ]
+  },
+  {
+    "post": "found-a-fawn-alone",
+    "split": "test",
+    "correctImages": [
+      "image-031.jpg"
+    ]
+  }
+]

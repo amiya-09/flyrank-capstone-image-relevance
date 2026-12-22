@@ -66,6 +66,7 @@ was wrong and what was changed.
 
 - `docker compose up --build`: Postgres, then migrations, then the app on port 3000
 - `docker compose up -d --wait db`, then `npm test`: all tests. `npm run test:unit` needs no database.
+- `docker compose run --rm --build seed` (or `npm run db:seed`): loads the demo photos and posts
 - `npm run typecheck`, `npm run dev`, `npm run db:migrate`
 
 The Prisma client is generated into `generated/` and is not committed. Imports end in `.js`, because
@@ -82,6 +83,8 @@ src/
   lib/           generic helpers: AI clients, retry, cost tracker, logger
   schemas/       Zod schemas for model output and API input
   config/        env validation, thresholds
+data/            demo photos, their credits, and the posts
+eval/            the answer key. Nothing in src/ may read it
 ```
 
 - `routes/` and `jobs/` are both entry points. They call `services/`, and never import Prisma.

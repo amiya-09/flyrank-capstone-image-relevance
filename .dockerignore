@@ -4,3 +4,5 @@ node_modules
 dist
 generated
 *.md
+# The answer key. The app must never be able to read it.
+eval
