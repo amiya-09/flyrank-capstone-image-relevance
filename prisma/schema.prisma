@@ -1,7 +1,5 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
+// The database tables. docs/DESIGN.md explains why they look like this.
+// After changing this file, add a migration. A test fails if the two do not match.
 
 generator client {
   provider = "prisma-client"
@@ -12,48 +10,90 @@ datasource db {
   provider = "postgresql"
 }
 
-model Post {
-  id             String          @id @default(uuid())
-  title          String
-  content        String
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
-  postVector     PostVector?
-  matchDecisions MatchDecision[]
+// ---------- Images and what the AI saw in them ----------
+
+enum TaggingStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  NEEDS_RETAGGING
+  FAILED
 }
 
-model ImageMetadata {
-  id          String   @id @default(uuid())
-  imageId     String   @unique
-  image       Image    @relation(fields: [imageId], references: [id])
-  subject     String
-  category    String
-  attributes  String[]
-  caption     String
-  confidence  Float
-  isFlagged   Boolean
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+model Image {
+  id            String        @id @default(uuid())
+  imagePath     String        @unique
+  taggingStatus TaggingStatus @default(PENDING)
+  /// Why tagging failed. Empty unless the status is FAILED.
+  taggingError  String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
 
+  metadata       ImageMetadata?
   imageVector    ImageVector?
   matchDecisions MatchDecision[]
+  aiCalls        AiCall[]
+
+  @@index([taggingStatus])
 }
 
+/// The tags. One row per image, written only after the model's answer passes validation.
+model ImageMetadata {
+  id         String   @id @default(uuid())
+  imageId    String   @unique
+  image      Image    @relation(fields: [imageId], references: [id])
+  subject    String
+  category   String
+  attributes String[]
+  caption    String
+  confidence Float
+  isFlagged  Boolean
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+/// The embedding of an image's caption.
 model ImageVector {
-  id        String        @id @default(uuid())
-  imageId   String        @unique
-  image     ImageMetadata @relation(fields: [imageId], references: [id])
-  embedding Float[]
-  createdAt DateTime      @default(now())
+  id         String   @id @default(uuid())
+  imageId    String   @unique
+  image      Image    @relation(fields: [imageId], references: [id])
+  embedding  Float[]
+  /// Embeddings from different models cannot be compared, so each one remembers its model.
+  model      String
+  /// Fingerprint of the text that was embedded. If the text changes, the embedding is out of date.
+  sourceHash String
+  createdAt  DateTime @default(now())
 }
 
-model PostVector {
-  id        String   @id @default(uuid())
-  postId    String   @unique
-  post      Post     @relation(fields: [postId], references: [id])
-  embedding Float[]
-  createdAt DateTime @default(now())
+// ---------- Posts ----------
+
+model Post {
+  id              String   @id @default(uuid())
+  title           String
+  content         String
+  /// Typed in by the person who adds the post, such as "red fox". The guard compares it with what
+  /// the AI saw. A post without one gets no suggestions.
+  expectedSubject String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  postVector     PostVector?
+  matchDecisions MatchDecision[]
+  aiCalls        AiCall[]
 }
+
+/// The embedding of a post's text. `model` and `sourceHash` work as in ImageVector.
+model PostVector {
+  id         String   @id @default(uuid())
+  postId     String   @unique
+  post       Post     @relation(fields: [postId], references: [id])
+  embedding  Float[]
+  model      String
+  sourceHash String
+  createdAt  DateTime @default(now())
+}
+
+// ---------- Decisions and reviews ----------
 
 enum MatchStatus {
   SUGGESTED
@@ -61,19 +101,31 @@ enum MatchStatus {
   NO_MATCH
 }
 
+/// One image the guard checked for a post. Checking the top few images writes one row for each,
+/// all with the same `checkId`. If none passes, a NO_MATCH row without an image ends the check.
+/// Rows are never updated, so a decision keeps the numbers it was made with.
 model MatchDecision {
-  id              String         @id @default(uuid())
-  postId          String
-  imageId         String?
-  status          MatchStatus
-  reason          String
-  similarityScore Float?
-  createdAt       DateTime       @default(now())
-  post            Post           @relation(fields: [postId], references: [id])
-  image           ImageMetadata? @relation(fields: [imageId], references: [id])
-  reviewActions   ReviewAction[]
+  id                  String      @id @default(uuid())
+  checkId             String
+  /// 1 is the most similar image. Empty on a NO_MATCH row.
+  rank                Int?
+  postId              String
+  post                Post        @relation(fields: [postId], references: [id])
+  imageId             String?
+  image               Image?      @relation(fields: [imageId], references: [id])
+  status              MatchStatus
+  reason              String
+  similarityScore     Float?
+  confidence          Float?
+  /// Empty only on decisions made before thresholds were recorded.
+  similarityThreshold Float?
+  confidenceThreshold Float?
+  createdAt           DateTime    @default(now())
 
-  @@index([postId])
+  reviewActions ReviewAction[]
+
+  @@unique([checkId, rank])
+  @@index([postId, createdAt])
   @@index([imageId])
   @@index([status])
 }
@@ -91,21 +143,77 @@ model ReviewAction {
   note         String?
   reviewedBy   String?
   reviewedAt   DateTime      @default(now())
+
+  @@index([decisionId])
 }
 
-enum TaggingStatus {
-  PENDING
-  IN_PROGRESS
+// ---------- Background jobs and AI costs ----------
+
+enum JobKind {
+  TAGGING
+  EMBEDDING
+}
+
+enum JobStatus {
+  RUNNING
   COMPLETED
-  NEEDS_RETAGGING
+  STOPPED_BY_BUDGET
+  FAILED
 }
 
-model Image {
-  id            String         @id @default(uuid())
-  imagePath     String
-  taggingStatus TaggingStatus  @default(PENDING)
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+/// One run of a background job. The counts go up while it works, so this is also the progress.
+model JobRun {
+  id         String    @id @default(uuid())
+  kind       JobKind
+  status     JobStatus @default(RUNNING)
+  total      Int
+  succeeded  Int       @default(0)
+  failed     Int       @default(0)
+  /// Why it stopped early. Empty if it did not.
+  stopReason String?
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
 
-  metadata      ImageMetadata?
+  aiCalls AiCall[]
+}
+
+enum AiCallKind {
+  VISION
+  EMBEDDING
+}
+
+enum AiCallStatus {
+  SUCCEEDED
+  /// The model answered, but the answer failed validation. It still used tokens.
+  INVALID_OUTPUT
+  /// No usable answer, such as a timeout or a rate limit.
+  ERROR
+}
+
+/// The cost log. One row per call to an AI model, including failures and retries.
+model AiCall {
+  id               String       @id @default(uuid())
+  kind             AiCallKind
+  model            String
+  status           AiCallStatus
+  attempt          Int          @default(1)
+  /// Empty when the provider did not report them.
+  inputTokens      Int?
+  outputTokens     Int?
+  /// What the call would cost at paid prices. The free tier charges nothing, but the budget cap
+  /// needs a number to count.
+  estimatedCostUsd Decimal      @db.Decimal(12, 8)
+  errorMessage     String?
+  imageId          String?
+  image            Image?       @relation(fields: [imageId], references: [id])
+  postId           String?
+  post             Post?        @relation(fields: [postId], references: [id])
+  jobRunId         String?
+  jobRun           JobRun?      @relation(fields: [jobRunId], references: [id])
+  createdAt        DateTime     @default(now())
+
+  @@index([jobRunId])
+  @@index([imageId])
+  @@index([postId])
+  @@index([createdAt])
 }
