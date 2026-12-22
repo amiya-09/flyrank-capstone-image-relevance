@@ -30,6 +30,7 @@
     "post": "brown-bears-and-the-salmon-run",
     "split": "tune",
     "correctImages": [
+      "image-010.jpg",
       "image-023.jpg",
       "image-028.jpg",
       "image-038.jpg"
@@ -57,6 +58,7 @@
     "post": "how-much-exercise-does-a-dog-need",
     "split": "test",
     "correctImages": [
+      "image-001.jpg",
       "image-004.jpg",
       "image-021.jpg",
       "image-035.jpg",
@@ -111,7 +113,6 @@
       "image-003.jpg",
       "image-024.jpg",
       "image-026.jpg",
-      "image-031.jpg",
       "image-032.jpg",
       "image-041.jpg"
     ]
@@ -191,6 +192,8 @@
   {
     "post": "found-a-fawn-alone",
     "split": "test",
-    "correctImages": []
+    "correctImages": [
+      "image-031.jpg"
+    ]
   }
 ]

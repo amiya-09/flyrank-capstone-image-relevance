@@ -68,7 +68,13 @@ the same posts I grade it with.
 and its tests. It also built me a small page that showed each post next to all 50 photos.
 
 **What I did myself.** I typed the subject of every post and picked its right photos on that page. The
-AI did not suggest any answers, because then it would be marking its own homework.
+AI did not suggest any answers up front, because then it would be marking its own homework.
+
+**What I got wrong.** When I was done, the AI compared my answers with the photos and asked me to look
+at three again. I had put a fawn with no antlers under the post about antlers and said nothing fitted
+the post about fawns. I had also missed one brown bear and a photo of two dogs playing. I agreed and
+fixed all three. I also shortened my subjects, for example from "flying owls" to "owl", because extra
+words could make the guard refuse a photo that is right.
 
 **Where AI was wrong.** It found photos by their titles, and the titles are not always right. One
 called "standing wolf near tree" looks like a coyote. It was left out after looking at the picture
