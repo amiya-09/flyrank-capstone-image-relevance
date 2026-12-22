@@ -1,0 +1,106 @@
+# Design
+
+## Problem
+
+Blog posts need pictures, and picking them by hand is slow. This service looks at about 50 images,
+works out what is in each one, and suggests the right image for a post.
+
+A wrong image is worse than no image. A wolf on a red fox post can sit there unnoticed and cost
+trust, while "no confident match" costs a person about a minute. So when the system is unsure, it
+refuses and says why. Refusing everything would be useless too, so the thresholds are tuned on
+labelled examples, not guessed.
+
+## How a match is made
+
+1. **In the background, once per image:** a vision model returns the tags below. They are checked
+   against a schema. An invalid answer is retried, then the image is marked `FAILED`. Low confidence
+   is flagged, and flagged images are never suggested. The caption is turned into an embedding.
+2. **In the background, once per post:** the post's text is turned into an embedding.
+3. **When someone asks for images:** rank the images by similarity, then run the guard on the top
+   few. No AI is called here, so it is fast and free.
+
+```json
+{
+  "subject": "red fox",
+  "category": "animal",
+  "attributes": ["orange fur", "wild", "forest"],
+  "caption": "A red fox standing in a forest",
+  "confidence": 0.94
+}
+```
+
+**The guard.** An image must pass all three checks:
+
+| Check | Example of a refusal |
+|---|---|
+| Its subject is the one the post expects | "expected red fox, detected wolf" |
+| Similarity is over the threshold | "similarity below the threshold" |
+| Confidence is over the threshold | "the model was not sure what this is" |
+
+It checks the top few images, not just the first. If a wolf ranks first and a fox second, the wolf is
+refused and the fox is still found. Other names for the same animal, such as "Vulpes vulpes", count
+as a match. The thresholds, the other names and how many images to check are settings in `config/`.
+
+## Data model
+
+```
+Image ──1:1── ImageMetadata   the tags                Post ──1:1── PostVector   its embedding
+  ├────1:1── ImageVector      its embedding             │
+  │                                                     │
+  └────1:n── MatchDecision ──n:1────────────────────────┘
+                  └──1:n── ReviewAction   a person approved or rejected it
+
+JobRun ──1:n── AiCall   one row per AI call, linked to the image or post it was for
+```
+
+- **One row per image checked.** Every image the guard looks at gets a `MatchDecision` row with its
+  rank and reason. Rows from the same check share a `checkId`. If nothing passes, a last `NO_MATCH`
+  row gives the overall reason.
+- **Decisions are history.** Each row keeps the score, confidence and thresholds it was made with, and
+  is never updated. Asking again saves new rows only if the answer changed.
+- **The post's subject is typed in** by whoever adds the post. A post without one gets no suggestion.
+- **Embeddings remember** their model and a fingerprint of their text, so an old one can be spotted.
+- **Costs are what the call would cost at paid prices.** The free tier charges $0, and the budget cap
+  needs a number to count. Failed calls and retries are logged too.
+- **Running a job twice is safe.** A file can only be added once, and an image can only have one set of
+  tags and one embedding.
+
+## API
+
+| Endpoint | What it does |
+|---|---|
+| `GET /health` | Is the app up, and does the database answer? (works today) |
+| `POST /posts`, `GET /posts` | Add a post with its expected subject, list posts |
+| `GET /posts/:id/images` | The suggested image with its reason, or "no confident match" with reasons |
+| `POST /posts/:id/images/:imageId/check` | Run the guard on one chosen image, such as the wolf |
+| `GET /decisions/:id` | Why an image was suggested or refused |
+| `POST /decisions/:id/review` | Approve or reject. Needs a logged-in reviewer |
+| `POST /auth/login` | Get a reviewer token |
+| `GET /jobs`, `GET /costs` | Job progress and the cost log |
+
+Bad input always gets a 4xx in JSON. Tagging and embedding are commands, not endpoints.
+
+## Layers
+
+```
+routes/ (HTTP)  ─┐
+                 ├─> services/ (the rules) ─> repositories/ (the only code that uses Prisma)
+jobs/ (batch)   ─┘         └──> lib/ (AI clients, retry, logger)
+```
+
+The AI clients sit behind an interface, so changing Gemini for a local model does not touch the rules.
+
+## Choices I made
+
+| Question | Picked | Instead of |
+|---|---|---|
+| How to save a check of several images | One row per image, sharing a `checkId` | A separate candidates table (reasons end up in two places), or one JSON column (hard to search and review) |
+| Who says what a post is about | The person adding it | AI reading the post: one more call, and a wrong guess weakens the guard's main check |
+| Where embeddings live | Plain number arrays in Postgres | pgvector, which 50 images do not need |
+
+## What this is not
+
+**It is not an image search engine.** It gives one careful answer for one post, or none.
+
+It also serves one image library and has no customer accounts, so there is no tenant separation. The
+labelled answers used for the eval stay in a file, not in the database, so the matcher cannot see them.

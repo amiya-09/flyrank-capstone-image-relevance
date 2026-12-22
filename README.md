@@ -6,8 +6,9 @@ If nothing fits, it says "no confident match" and explains why.
 
 FlyRank backend capstone by Amiya Singh.
 
-> **Status: the skeleton is done, the features are not.** Today the app starts, connects to its
-> database and answers `GET /health`. The parts marked *planned* below do not exist yet.
+> **Status: the skeleton, the design and the database tables are done. The features are not.** Today
+> the app starts, connects to its database and answers `GET /health`. The parts marked *planned*
+> below do not exist yet.
 
 ## Run it
 
@@ -99,7 +100,8 @@ Every error has the same shape:
 
 ## Other files
 
-[EVIDENCE.md](EVIDENCE.md) has the proof for each requirement, [BUILDLOG.md](BUILDLOG.md) is the
+[docs/DESIGN.md](docs/DESIGN.md) is the one-page design: the tables, the matching rules and the planned
+API. [EVIDENCE.md](EVIDENCE.md) has the proof for each requirement, [BUILDLOG.md](BUILDLOG.md) is the
 honest build story, and [capstone.yaml](capstone.yaml) is read by the evaluator.
 
 [MIT licence](LICENSE).

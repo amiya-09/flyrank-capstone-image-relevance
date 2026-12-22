@@ -12,8 +12,9 @@ labelled data, never guessed.
 
 1. The capstone brief (PDF): scope, the 14 Definition of Done boxes (section 6), the 6 acceptance
    probes and the 8 shared requirements (section 12).
-2. Notion project "AI Image Understanding & Context Matching Engine": design notes and logs.
-3. This file: rules for working in the repo.
+2. `docs/DESIGN.md`: the agreed design, tables and planned API.
+3. Notion project "AI Image Understanding & Context Matching Engine": design notes and logs.
+4. This file: rules for working in the repo.
 
 If they disagree, the brief wins. Say so and log the decision.
 
@@ -108,6 +109,8 @@ src/
 
 **Data**
 - Schema changes are migrations. Never edit one that has been merged.
+- `imageId` always means `Image.id`, in every table.
+- Prisma does not undo a migration that fails halfway. Put a step that existing data can break first.
 - Running a job twice must not create duplicates or pay for the same image twice.
 - A decision keeps the score and reason it was made with. Changing a threshold never rewrites
   history.
