@@ -94,3 +94,19 @@ marked as failed, because the photo did nothing wrong.
 
 **Where AI helped.** It checked which free models exist today, because they change often, and wrote the
 code and the tests. The tests use a fake AI, so they cost nothing and give the same result every time.
+
+**Where AI was wrong.** The first instructions to the vision model were too soft. Shown the black
+outline of an animal at dusk, it said "fox" and was 0.95 sure. It could just as well have been a wolf.
+The instructions now tell it to think of the lookalikes first and check that it can see what tells them
+apart. After that it gave the same photo 0.4, three times out of three, so it is flagged. The clear
+photos I tried again, a red fox, a wolf and a coyote, stayed at 0.95 or higher.
+
+It is not perfect. A very blurry dog went the other way, from 0.4 to 0.8, so it is no longer flagged.
+I did not keep changing the words until every photo looked right, because that would be fitting the
+instructions to a few photos. Piece 8 measures it properly.
+
+**What went wrong.** Getting a key took three tries. The first belonged to a suspended Google project
+and the second was refused because of its service account. The assistant first told me the suspended
+project was mine, which was a guess and wrong. Gemini also answered "high demand, try again later" on
+3 of my first 22 calls. Nothing was lost, because those photos went back to waiting, but it shows why
+the batch job in piece 4 has to wait and try again by itself.
