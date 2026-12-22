@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { InvalidEnvError, loadEnv } from "../../src/config/env.js";
+import { InvalidEnvError, loadAiEnv, loadEnv } from "../../src/config/env.js";
 
 const valid = { DATABASE_URL: "postgresql://app:pw@localhost:5440/image_relevance" };
 
@@ -52,5 +52,16 @@ describe("loadEnv", () => {
     const { message } = errorFrom({ DATABASE_URL: "mysql://app:hunter2@localhost/db" });
     expect(message).toContain("DATABASE_URL");
     expect(message).not.toContain("hunter2");
+  });
+});
+
+describe("loadAiEnv", () => {
+  test("names the key when it is missing", () => {
+    expect(() => loadAiEnv({})).toThrow("GEMINI_API_KEY: is missing");
+    expect(() => loadAiEnv({ GEMINI_API_KEY: "  " })).toThrow("GEMINI_API_KEY: is missing");
+  });
+
+  test("the app itself starts without a key", () => {
+    expect(() => loadEnv(valid)).not.toThrow();
   });
 });

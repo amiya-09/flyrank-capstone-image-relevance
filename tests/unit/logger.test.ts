@@ -13,7 +13,7 @@ test("writes one JSON line per message", () => {
   expect(JSON.parse(output())).toMatchObject({ level: "info", port: 3000, msg: "listening" });
 });
 
-test.each(["password", "apiKey", "token", "authorization", "DATABASE_URL"])(
+test.each(["password", "apiKey", "token", "authorization", "DATABASE_URL", "GEMINI_API_KEY"])(
   "hides %s, at the top level or one level down",
   (key) => {
     const { logger, output } = capture();

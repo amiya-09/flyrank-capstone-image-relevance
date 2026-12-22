@@ -79,3 +79,18 @@ words could make the guard refuse a photo that is right.
 **Where AI was wrong.** It found photos by their titles, and the titles are not always right. One
 called "standing wolf near tree" looks like a coyote. It was left out after looking at the picture
 itself, because a wrong photo in the data would have made the score wrong too.
+
+## Piece 3: tag one image
+
+**What I built.** The first piece with AI in it. I give one command a photo, Gemini says what is in it,
+and the answer is saved only if it passes every check. A bad answer is asked again, up to 3 times. If
+the AI is not sure, the photo is flagged so it can never be suggested. Every call is written to the
+cost log, also when it fails.
+
+**Choices I agreed to before any code was written.** The AI gets the photo and nothing else: no file
+name, no posts, no answer key. Below 0.7 confidence a photo is flagged. That number is only a starting
+point, and piece 8 tunes it. If Gemini itself is down, the photo goes back to waiting instead of being
+marked as failed, because the photo did nothing wrong.
+
+**Where AI helped.** It checked which free models exist today, because they change often, and wrote the
+code and the tests. The tests use a fake AI, so they cost nothing and give the same result every time.

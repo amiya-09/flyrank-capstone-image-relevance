@@ -67,6 +67,7 @@ was wrong and what was changed.
 - `docker compose up --build`: Postgres, then migrations, then the app on port 3000
 - `docker compose up -d --wait db`, then `npm test`: all tests. `npm run test:unit` needs no database.
 - `docker compose run --rm --build seed` (or `npm run db:seed`): loads the demo photos and posts
+- `npm run tag -- data/images/image-005.jpg`: tags one photo with the real AI. Needs `GEMINI_API_KEY`
 - `npm run typecheck`, `npm run dev`, `npm run db:migrate`
 
 The Prisma client is generated into `generated/` and is not committed. Imports end in `.js`, because

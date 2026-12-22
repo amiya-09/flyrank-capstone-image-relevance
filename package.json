@@ -21,6 +21,8 @@
     "db:migrate": "prisma migrate deploy",
     "predb:seed": "prisma generate",
     "db:seed": "tsx src/jobs/seed.ts",
+    "pretag": "prisma generate",
+    "tag": "tsx src/jobs/tagImage.ts",
     "test:unit": "vitest run --project unit"
   },
   "dependencies": {

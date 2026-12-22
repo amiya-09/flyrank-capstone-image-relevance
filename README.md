@@ -6,9 +6,9 @@ If nothing fits, it says "no confident match" and explains why.
 
 FlyRank backend capstone by Amiya Singh.
 
-> **Status: the skeleton, the design, the database tables and the demo data are done. The features are
-> not.** Today the app starts, answers `GET /health`, and has 50 photos and 24 posts to work with. The
-> parts marked *planned* below do not exist yet.
+> **Status: it can tag one photo at a time. Matching is not built yet.** Today the app starts, answers
+> `GET /health`, has 50 photos and 24 posts to work with, and has a command that asks an AI what is in
+> one photo. The parts marked *planned* below do not exist yet.
 
 ## Run it
 
@@ -49,6 +49,28 @@ npm test
 
 `npm run test:unit` runs only the tests that need no database.
 
+## Tag a photo
+
+This needs Node, the database with the demo data in it (see "Work on it"), and a free Gemini key from
+[Google AI Studio](https://aistudio.google.com/apikey). It does not need a credit card. Put the key in
+`.env` as `GEMINI_API_KEY`, then:
+
+```sh
+npm run tag -- data/images/image-005.jpg
+```
+
+| What happens | What you get |
+|---|---|
+| The answer passes the checks | The tags are saved |
+| The answer is valid, but the AI is less than 0.7 sure | The tags are saved and flagged, so the photo is never suggested |
+| The answer breaks a rule, such as a confidence of 47 | It asks again. After 3 bad answers the photo is marked `FAILED` |
+| Gemini is down, or refuses the key | The photo stays waiting |
+| The photo already has tags | Nothing is sent, so nothing is paid twice |
+
+Every call gets a row in the `AiCall` table with its tokens and what it would cost at paid prices, also
+when it fails. On the free tier Google may use what you send to improve its products, so do not use
+private photos.
+
 ## Work on it
 
 ```sh
@@ -66,7 +88,7 @@ stops the app at startup and names the setting.
 ## How it fits together
 
 ```
-Images --(batch job)--> vision model --> tags + caption + confidence      planned
+Images -----------------> vision model --> tags + caption + confidence    one at a time works, batch planned
                                               |
                                               +--> embedding of the caption
 Posts --------------------------------------> embedding of the text       planned
@@ -87,11 +109,11 @@ rules:
 | Folder | Job |
 |---|---|
 | `src/routes/` | HTTP only: read the request, call a service, send the answer |
-| `src/jobs/` | Slow background work (planned) |
+| `src/jobs/` | Commands and slow background work |
 | `src/services/` | The rules |
 | `src/repositories/` | The only place that talks to the database |
-| `src/lib/` | General helpers, such as the logger |
-| `src/schemas/` | Checks on data coming from outside (planned) |
+| `src/lib/` | General helpers, such as the logger and the Gemini client |
+| `src/schemas/` | Checks on data coming from outside, such as the AI's answers |
 | `src/config/` | Settings |
 
 Every error has the same shape:
@@ -123,7 +145,10 @@ the photos. Thank you to every photographer named in [data/images.json](data/ima
 
 ## Limitations
 
-- No tagging, matching or review features yet. See the status note above.
+- No batch tagging, matching or review features yet. See the status note above.
+- The confidence is the AI's own opinion of itself, and the 0.7 is a starting point. It gets tuned on
+  the labelled posts later.
+- A call that times out is logged with a cost of 0, because Google did not say how many tokens it used.
 - The answer key is one person's judgement, on a small and mostly animal set of photos.
 - The database password in `docker-compose.yml` is for local use only. Postgres and the app are
   reachable only from your own machine.
