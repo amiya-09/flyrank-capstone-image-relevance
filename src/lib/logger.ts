@@ -3,7 +3,7 @@ import { pino, type DestinationStream, type Logger } from "pino";
 
 export type { Logger };
 
-const SECRET_KEYS = ["password", "apiKey", "token", "authorization", "DATABASE_URL"];
+const SECRET_KEYS = ["password", "apiKey", "token", "authorization", "DATABASE_URL", "GEMINI_API_KEY"];
 
 interface LoggerOptions {
   level: string;
