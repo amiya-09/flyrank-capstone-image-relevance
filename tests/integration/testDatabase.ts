@@ -3,7 +3,7 @@ import { config as loadDotenv } from "dotenv";
 
 loadDotenv({ quiet: true });
 
-const DEFAULT_URL = "postgresql://app:app@localhost:5433/image_relevance_test";
+const DEFAULT_URL = "postgresql://app:app@localhost:5440/image_relevance_test";
 
 export const testDatabaseUrl = process.env["TEST_DATABASE_URL"] || DEFAULT_URL;
 
