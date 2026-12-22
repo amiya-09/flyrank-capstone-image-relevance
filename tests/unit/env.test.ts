@@ -1,0 +1,56 @@
+import { describe, expect, test } from "vitest";
+import { InvalidEnvError, loadEnv } from "../../src/config/env.js";
+
+const valid = { DATABASE_URL: "postgresql://app:pw@localhost:5433/image_relevance" };
+
+function errorFrom(source: Record<string, string>): InvalidEnvError {
+  try {
+    loadEnv(source);
+  } catch (error) {
+    if (error instanceof InvalidEnvError) return error;
+    throw error;
+  }
+  throw new Error("expected loadEnv to reject these settings");
+}
+
+describe("loadEnv", () => {
+  test("fills in safe defaults when only the required settings are given", () => {
+    expect(loadEnv(valid)).toEqual({
+      NODE_ENV: "development",
+      PORT: 3000,
+      LOG_LEVEL: "info",
+      DATABASE_URL: valid.DATABASE_URL,
+    });
+  });
+
+  test("turns PORT into a number", () => {
+    expect(loadEnv({ ...valid, PORT: "8080" }).PORT).toBe(8080);
+  });
+
+  test("names the setting that is missing", () => {
+    expect(errorFrom({}).message).toContain("DATABASE_URL: is missing");
+  });
+
+  test("treats an empty value as missing", () => {
+    expect(errorFrom({ DATABASE_URL: "" }).message).toContain("DATABASE_URL: is missing");
+  });
+
+  test("lists every problem at once", () => {
+    const { message } = errorFrom({ PORT: "abc", LOG_LEVEL: "loud" });
+    expect(message).toContain("DATABASE_URL");
+    expect(message).toContain("PORT");
+    expect(message).toContain("LOG_LEVEL");
+  });
+
+  test.each(["0", "65536", "3000.5", "abc"])("rejects PORT=%s", (PORT) => {
+    expect(errorFrom({ ...valid, PORT }).message).toContain(
+      "PORT: must be a whole number from 1 to 65535",
+    );
+  });
+
+  test("never repeats a bad value, because it could be a secret", () => {
+    const { message } = errorFrom({ DATABASE_URL: "mysql://app:hunter2@localhost/db" });
+    expect(message).toContain("DATABASE_URL");
+    expect(message).not.toContain("hunter2");
+  });
+});

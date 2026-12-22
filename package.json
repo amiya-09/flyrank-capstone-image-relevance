@@ -1,20 +1,42 @@
 {
   "name": "flyrank-capstone-image-relevance",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "postinstall": "prisma skills sync || exit 0"
+  "private": true,
+  "description": "Matches the right image to the right blog post, and refuses when nothing fits.",
+  "author": "Amiya Singh",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
-  "devDependencies": {
-    "prisma": "^7.10.0"
+  "scripts": {
+    "predev": "prisma generate",
+    "dev": "tsx watch src/server.ts",
+    "build": "prisma generate && tsc -p tsconfig.build.json",
+    "start": "node dist/src/server.js",
+    "pretypecheck": "prisma generate",
+    "typecheck": "tsc",
+    "pretest": "prisma generate",
+    "test": "vitest run",
+    "db:migrate": "prisma migrate deploy",
+    "test:unit": "vitest run --project unit"
   },
   "dependencies": {
-    "@prisma/client": "^7.10.0"
+    "@prisma/adapter-pg": "^7.10.0",
+    "@prisma/client": "^7.10.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "pino": "^10.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.20.8",
+    "@types/supertest": "^7.2.1",
+    "prisma": "^7.10.0",
+    "supertest": "^7.3.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   }
 }
