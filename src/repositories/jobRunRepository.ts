@@ -7,6 +7,8 @@ const ABANDONED_AFTER_MS = 15 * 60 * 1000;
 export interface JobRunRepository {
   /** Returns the id of the new run. */
   start(kind: JobKind, total: number): Promise<string>;
+  /** Like start, but returns undefined when another run of the same kind is still working. */
+  startAlone(kind: JobKind, total: number): Promise<string | undefined>;
   saveProgress(id: string, counts: { succeeded: number; failed: number }): Promise<void>;
   finish(id: string, status: Exclude<JobStatus, "RUNNING">, stopReason?: string): Promise<void>;
   /** Closes the runs that were killed, because a killed run cannot do that itself. */
@@ -18,6 +20,17 @@ export function createJobRunRepository(prisma: PrismaClient): JobRunRepository {
     async start(kind, total) {
       const { id } = await prisma.jobRun.create({ data: { kind, total } });
       return id;
+    },
+
+    startAlone(kind, total) {
+      return prisma.$transaction(async (tx) => {
+        // Two runs that start at the same moment take turns here, so the second one sees the first.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`JobRun ${kind}`}))`;
+        const other = await tx.jobRun.findFirst({ where: { kind, status: "RUNNING" }, select: { id: true } });
+        if (other) return undefined;
+        const { id } = await tx.jobRun.create({ data: { kind, total } });
+        return id;
+      });
     },
 
     async saveProgress(id, { succeeded, failed }) {

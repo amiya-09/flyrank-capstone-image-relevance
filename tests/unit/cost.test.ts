@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { visionPriceOf } from "../../src/config/ai.js";
+import { embeddingPriceOf, visionPriceOf } from "../../src/config/ai.js";
 import { loadAiEnv } from "../../src/config/env.js";
 import { estimateCostUsd } from "../../src/lib/costTracker.js";
 
@@ -13,11 +13,13 @@ test("a call without token counts costs 0", () => {
   expect(estimateCostUsd({ inputPerMillion: 1, outputPerMillion: 1 }, undefined)).toBe(0);
 });
 
-test("the default model has a price", () => {
-  const { GEMINI_VISION_MODEL } = loadAiEnv({ GEMINI_API_KEY: "test" });
+test("the default models have a price", () => {
+  const { GEMINI_VISION_MODEL, GEMINI_EMBEDDING_MODEL } = loadAiEnv({ GEMINI_API_KEY: "test" });
   expect(visionPriceOf(GEMINI_VISION_MODEL).inputPerMillion).toBeGreaterThan(0);
+  expect(embeddingPriceOf(GEMINI_EMBEDDING_MODEL).inputPerMillion).toBeGreaterThan(0);
 });
 
 test("a model without a price is refused, so it cannot look free", () => {
   expect(() => visionPriceOf("gemini-99")).toThrow(/no price for the model "gemini-99"/);
+  expect(() => embeddingPriceOf("gemini-99")).toThrow(/GEMINI_EMBEDDING_MODEL/);
 });

@@ -1,11 +1,11 @@
 // Tags one image: ask the vision model, check its answer, and save it only if it passes.
 // It knows nothing about batches. taggingBatch.ts calls it once for each image.
-import { AiProviderError, type VisionModel } from "../lib/aiClient.js";
-import { estimateCostUsd, type ModelPrice } from "../lib/costTracker.js";
-import { createBackoff } from "../lib/retry.js";
+import type { VisionModel } from "../lib/aiClient.js";
+import type { ModelPrice } from "../lib/costTracker.js";
 import type { AiCallRepository } from "../repositories/aiCallRepository.js";
 import type { ImageRepository } from "../repositories/imageRepository.js";
 import { checkVisionOutput, type ImageTags, visionAnswerJsonSchema } from "../schemas/visionOutput.schema.js";
+import { askAi, type BusyRetry } from "./askAi.js";
 
 const INSTRUCTIONS = `You label photos for a library that illustrates blog posts. A wrong label is worse than an unsure one.
 
@@ -41,12 +41,8 @@ interface TaggingDependencies {
   confidenceThreshold: number;
   /** How many answers may break the rules before the image is marked FAILED. */
   maxAttempts: number;
-  /** What to do when the provider is busy. Without this, the image goes back to waiting at once. */
-  retry?: {
-    waitsMs: readonly number[];
-    sleep: (ms: number) => Promise<void>;
-    onWait: (reason: string, waitMs: number) => void;
-  };
+  /** Without this, an image goes back to waiting at once when the provider is busy. */
+  retry?: BusyRetry;
 }
 
 export function createTaggingService({
@@ -59,61 +55,38 @@ export function createTaggingService({
   maxAttempts,
   retry,
 }: TaggingDependencies): TaggingService {
-  async function askUntilValid(imageId: string, data: Buffer): Promise<TaggingResult> {
-    const backoff = createBackoff(retry?.waitsMs ?? []);
-    let badAnswers = 0;
-    for (let attempt = 1; ; attempt++) {
-      const call = { kind: "VISION", model: vision.name, attempt, imageId } as const;
-
-      let reply;
-      try {
-        reply = await vision.describeImage({
+  async function askAndSave(imageId: string, data: Buffer): Promise<TaggingResult> {
+    const answer = await askAi({
+      call: () =>
+        vision.describeImage({
           instructions: INSTRUCTIONS,
           // Every photo in the library is a JPEG. The seed command checks that.
           image: { data, mimeType: "image/jpeg" },
           answerSchema: visionAnswerJsonSchema,
-        });
-      } catch (error) {
-        if (!(error instanceof AiProviderError)) throw error;
-        const { message: reason, isTemporary, retryAfterMs } = error;
-        await aiCalls.record({ ...call, status: "ERROR", estimatedCostUsd: 0, errorMessage: reason });
+        }),
+      check: (reply) =>
+        reply.stoppedBecause
+          ? { ok: false, problem: `the model stopped early (${reply.stoppedBecause})` }
+          : checkVisionOutput(reply.text),
+      log: { kind: "VISION", model: vision.name, imageId },
+      price,
+      aiCalls,
+      maxAttempts,
+      retry,
+    });
 
-        const waitMs = isTemporary ? backoff.nextWait(retryAfterMs) : undefined;
-        if (!retry || waitMs === undefined) {
-          await images.release(imageId);
-          return { outcome: "provider-error", reason, isTemporary };
-        }
-        retry.onWait(reason, waitMs);
-        await retry.sleep(waitMs);
-        continue;
-      }
-
-      const check = reply.stoppedBecause
-        ? ({ ok: false, problem: `the model stopped early (${reply.stoppedBecause})` } as const)
-        : checkVisionOutput(reply.text);
-
-      // Save the cost before the tags. If saving the tags fails, the call was still made.
-      await aiCalls.record({
-        ...call,
-        status: check.ok ? "SUCCEEDED" : "INVALID_OUTPUT",
-        usage: reply.usage,
-        estimatedCostUsd: estimateCostUsd(price, reply.usage),
-        errorMessage: check.ok ? undefined : check.problem,
-      });
-
-      if (check.ok) {
-        const isFlagged = check.tags.confidence < confidenceThreshold;
-        await images.saveTags(imageId, check.tags, isFlagged);
-        return { outcome: "tagged", tags: check.tags, isFlagged };
-      }
-
-      badAnswers++;
-      if (badAnswers === maxAttempts) {
-        const reason = `No valid answer in ${maxAttempts} attempts. Last problem: ${check.problem}`;
-        await images.markFailed(imageId, reason);
-        return { outcome: "failed", reason };
-      }
+    if (answer.outcome === "provider-error") {
+      await images.release(imageId);
+      return answer;
     }
+    if (answer.outcome === "no-valid-answer") {
+      await images.markFailed(imageId, answer.reason);
+      return { outcome: "failed", reason: answer.reason };
+    }
+    const tags = answer.value;
+    const isFlagged = tags.confidence < confidenceThreshold;
+    await images.saveTags(imageId, tags, isFlagged);
+    return { outcome: "tagged", tags, isFlagged };
   }
 
   return {
@@ -132,7 +105,7 @@ export function createTaggingService({
           await images.markFailed(imageId, reason);
           return { outcome: "failed", reason };
         }
-        return await askUntilValid(imageId, data);
+        return await askAndSave(imageId, data);
       } catch (error) {
         // Something we did not plan for, such as a lost database. Try not to leave the image stuck.
         await images.release(imageId).catch(() => {});

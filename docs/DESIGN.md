@@ -14,8 +14,10 @@ labelled examples, not guessed.
 
 1. **In the background, once per image:** a vision model returns the tags below. They are checked
    against a schema. An invalid answer is retried, then the image is marked `FAILED`. Low confidence
-   is flagged, and flagged images are never suggested. The caption is turned into an embedding.
-2. **In the background, once per post:** the post's text is turned into an embedding.
+   is flagged, and flagged images are never suggested. The subject and the caption are turned into an
+   embedding. The subject is included because a caption can leave out the exact animal.
+2. **In the background, once per post:** the post's title and text are turned into an embedding. The
+   subject the person typed in is left out, so that the guard's check on it stays a second opinion.
 3. **When someone asks for images:** rank the images by similarity, then run the guard on the top
    few. No AI is called here, so it is fast and free.
 
@@ -59,7 +61,8 @@ JobRun ──1:n── AiCall   one row per AI call, linked to the image or post
 - **Decisions are history.** Each row keeps the score, confidence and thresholds it was made with, and
   is never updated. Asking again saves new rows only if the answer changed.
 - **The post's subject is typed in** by whoever adds the post. A post without one gets no suggestion.
-- **Embeddings remember** their model and a fingerprint of their text, so an old one can be spotted.
+- **Embeddings remember** their model and a fingerprint of their text. An old one is not used for ranking,
+  and is made again on the next run.
 - **Costs are what the call would cost at paid prices.** The free tier charges $0, and the budget cap
   needs a number to count. Failed calls and retries are logged too.
 - **A job knows when to stop.** It waits and tries again when the AI is busy. It stops when the budget

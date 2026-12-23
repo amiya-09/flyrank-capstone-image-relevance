@@ -6,9 +6,10 @@ If nothing fits, it says "no confident match" and explains why.
 
 FlyRank backend capstone by Amiya Singh.
 
-> **Status: it can tag the whole library. Matching is not built yet.** Today the app starts, answers
-> `GET /health`, has 50 photos and 24 posts to work with, and has a batch job that asks an AI what is in
-> every photo. The parts marked *planned* below do not exist yet.
+> **Status: it can rank the photos for a post. It does not refuse a wrong one yet.** Today the app starts,
+> answers `GET /health`, has 50 photos and 24 posts to work with, tags every photo with an AI, and shows
+> which photos are closest to a post. The guard that says "no confident match" comes next. The parts
+> marked *planned* below do not exist yet.
 
 ## Run it
 
@@ -100,6 +101,46 @@ Every call gets a row in the `AiCall` table with its tokens and what it would co
 when it fails. On the free tier Google may use what you send to improve its products, so do not use
 private photos.
 
+## Rank the photos for a post
+
+This needs the tags from the step above and the same key. First turn the photos and posts into embeddings,
+lists of numbers where a similar meaning gives similar numbers:
+
+```sh
+docker compose run --rm --build embed
+```
+
+With Node, `npm run embed` does the same. It takes about 5 minutes. The free tier charges nothing, and at
+paid prices it is less than a tenth of a cent. Running it again only pays for texts that are new or
+changed. It waits, retries and stops in the same way as the tagging job, but only one embedding run can
+work at a time.
+
+Then ask for the photos that are closest to a post. This asks no AI, so it is free and needs no key:
+
+```sh
+docker compose run --rm --build rank how-red-foxes-hunt-in-winter
+# or: npm run rank -- how-red-foxes-hunt-in-winter
+```
+
+```
+How red foxes hunt in winter
+1  image-048.jpg  red fox     0.785
+2  image-016.jpg  red fox     0.751
+3  image-045.jpg  arctic fox  0.724
+4  image-009.jpg  red fox     0.723
+5  image-030.jpg  red fox     0.720
+
+48 photos ranked.
+2 left out: the AI was not sure what they show.
+```
+
+- **A high place is not a yes.** There is always a closest photo, also when nothing fits. The post about red
+  pandas gets a red fox with 0.692, because the library has no red panda. That is higher than the 0.627 of
+  the best photo for a post about dogs, which is right. So the score alone cannot decide. That is the
+  guard's job, and it is not built yet.
+- **Flagged photos are never ranked.**
+- **The subject I typed in is not used here.** The guard will compare it with the photo as a separate check.
+
 ## Work on it
 
 ```sh
@@ -119,12 +160,12 @@ stops the app at startup and names the setting.
 ```
 Images -----------------> vision model --> tags + caption + confidence    works
                                               |
-                                              +--> embedding of the caption
-Posts --------------------------------------> embedding of the text       planned
+                                              +--> embedding of the tags  works
+Posts --------------------------------------> embedding of the text       works
 
 GET /posts/:id/images                                                     planned
-    --> rank images by similarity
-        --> mismatch guard: subject + similarity + confidence
+    --> rank images by similarity                                         works, as a command
+        --> mismatch guard: subject + similarity + confidence             planned
             --> a suggested image, with the reason
             --> or "no confident match", with the reasons
                 --> a person approves or rejects it
@@ -174,7 +215,8 @@ the photos. Thank you to every photographer named in [data/images.json](data/ima
 
 ## Limitations
 
-- No matching or review features yet. See the status note above.
+- No guard, matching endpoint or review features yet. See the status note above.
+- If an embedding run is killed, the next one has to wait 15 minutes. Stopping it with Ctrl+C has no wait.
 - The confidence is the AI's own opinion of itself, and the 0.7 is a starting point. It gets tuned on
   the labelled posts later.
 - The AI does not always give the same photo the same confidence. A horse in thick fog got 0.4 in one

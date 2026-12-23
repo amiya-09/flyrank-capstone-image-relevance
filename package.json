@@ -25,6 +25,10 @@
     "tag": "tsx src/jobs/tagImage.ts",
     "pretag:all": "prisma generate",
     "tag:all": "tsx src/jobs/visionTaggingJob.ts",
+    "preembed": "prisma generate",
+    "embed": "tsx src/jobs/embeddingJob.ts",
+    "prerank": "prisma generate",
+    "rank": "tsx src/jobs/rankImages.ts",
     "test:unit": "vitest run --project unit"
   },
   "dependencies": {
