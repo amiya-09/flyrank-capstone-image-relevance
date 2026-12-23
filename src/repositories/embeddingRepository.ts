@@ -27,12 +27,16 @@ export interface PostText {
   postId: string;
   title: string;
   content: string;
+  /** Typed in by the person who added the post. Not part of the text that is embedded. */
+  expectedSubject: string | null;
   vector: StoredVector | null;
 }
 
 export interface EmbeddingRepository {
   /** Every photo that has its tags, in order of its path. */
   findTaggedPhotos(): Promise<TaggedPhoto[]>;
+  /** "untagged" is a photo that exists, but has no tags to work with. */
+  findTaggedPhoto(imageId: string): Promise<TaggedPhoto | "untagged" | undefined>;
   countUntaggedPhotos(): Promise<number>;
   /** Every post, oldest first. */
   findPosts(): Promise<PostText[]>;
@@ -45,7 +49,19 @@ export interface EmbeddingRepository {
 }
 
 const vectorColumns = { select: { embedding: true, model: true, sourceHash: true } } as const;
-const postColumns = { id: true, title: true, content: true, postVector: vectorColumns } as const;
+const photoColumns = {
+  id: true,
+  imagePath: true,
+  metadata: { select: { subject: true, caption: true, confidence: true, isFlagged: true } },
+  imageVector: vectorColumns,
+} as const;
+const postColumns = {
+  id: true,
+  title: true,
+  content: true,
+  expectedSubject: true,
+  postVector: vectorColumns,
+} as const;
 
 export function createEmbeddingRepository(prisma: PrismaClient): EmbeddingRepository {
   return {
@@ -53,16 +69,18 @@ export function createEmbeddingRepository(prisma: PrismaClient): EmbeddingReposi
       const images = await prisma.image.findMany({
         where: { taggingStatus: "COMPLETED" },
         orderBy: { imagePath: "asc" },
-        select: {
-          id: true,
-          imagePath: true,
-          metadata: { select: { subject: true, caption: true, confidence: true, isFlagged: true } },
-          imageVector: vectorColumns,
-        },
+        select: photoColumns,
       });
-      return images.flatMap(({ id, imagePath, metadata, imageVector }) =>
-        metadata ? [{ imageId: id, imagePath, ...metadata, vector: imageVector }] : [],
-      );
+      return images.flatMap((image) => toTaggedPhoto(image) ?? []);
+    },
+
+    async findTaggedPhoto(imageId) {
+      const image = await prisma.image.findUnique({
+        where: { id: imageId },
+        select: { ...photoColumns, taggingStatus: true },
+      });
+      if (!image) return undefined;
+      return (image.taggingStatus === "COMPLETED" && toTaggedPhoto(image)) || "untagged";
     },
 
     countUntaggedPhotos() {
@@ -104,13 +122,25 @@ export function createEmbeddingRepository(prisma: PrismaClient): EmbeddingReposi
   };
 }
 
+interface PhotoRow {
+  id: string;
+  imagePath: string;
+  metadata: Pick<TaggedPhoto, "subject" | "caption" | "confidence" | "isFlagged"> | null;
+  imageVector: StoredVector | null;
+}
+
+function toTaggedPhoto({ id, imagePath, metadata, imageVector }: PhotoRow): TaggedPhoto | undefined {
+  return metadata ? { imageId: id, imagePath, ...metadata, vector: imageVector } : undefined;
+}
+
 interface PostRow {
   id: string;
   title: string;
   content: string;
+  expectedSubject: string | null;
   postVector: StoredVector | null;
 }
 
-function toPostText({ id, title, content, postVector }: PostRow): PostText {
-  return { postId: id, title, content, vector: postVector };
+function toPostText({ id, postVector, ...text }: PostRow): PostText {
+  return { postId: id, ...text, vector: postVector };
 }

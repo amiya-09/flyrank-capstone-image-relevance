@@ -117,5 +117,20 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # Asks the guard which photos fit a post. It asks no AI. Add a photo to check only that one, for example
+  #   docker compose run --rm --build match how-red-foxes-hunt-in-winter image-029.jpg
+  match:
+    build:
+      context: .
+      target: app
+    entrypoint: ["node", "dist/src/jobs/matchPost.js"]
+    profiles: ["match"]
+    environment:
+      DATABASE_URL: postgresql://app:app@db:5432/image_relevance
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
 volumes:
   db-data:

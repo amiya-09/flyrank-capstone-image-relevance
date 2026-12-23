@@ -72,6 +72,8 @@ test("the closest photo comes first, with its rank and score", async () => {
     subject: "red fox",
     confidence: 0.9,
     similarity: expect.closeTo(0.96, 10),
+    caption: "A red fox",
+    isFlagged: false,
   });
   expect(result.photos.map((photo) => photo.rank)).toEqual([1, 2, 3]);
 });

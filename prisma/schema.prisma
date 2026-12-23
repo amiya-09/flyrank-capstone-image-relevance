@@ -103,11 +103,12 @@ enum MatchStatus {
 
 /// One image the guard checked for a post. Checking the top few images writes one row for each,
 /// all with the same `checkId`. If none passes, a NO_MATCH row without an image ends the check.
+/// A photo that somebody picked by hand is a check of its own: one row, without a rank.
 /// Rows are never updated, so a decision keeps the numbers it was made with.
 model MatchDecision {
   id                  String      @id @default(uuid())
   checkId             String
-  /// 1 is the most similar image. Empty on a NO_MATCH row.
+  /// 1 is the most similar image. Empty on a NO_MATCH row, and for a photo picked by hand.
   rank                Int?
   postId              String
   post                Post        @relation(fields: [postId], references: [id])

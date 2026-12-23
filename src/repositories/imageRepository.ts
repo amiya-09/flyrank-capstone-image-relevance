@@ -32,6 +32,7 @@ export interface ImageRepository {
    */
   findWaiting(): Promise<string[]>;
   countLibrary(): Promise<LibraryCounts>;
+  findId(imagePath: string): Promise<string | undefined>;
   /** Marks the image as IN_PROGRESS. Of two runs at the same moment, only one gets the claim. */
   claimForTagging(imagePath: string): Promise<TaggingClaim>;
   /** Saves the tags and marks the image as COMPLETED, both or neither. */
@@ -74,6 +75,10 @@ export function createImageRepository(prisma: PrismaClient): ImageRepository {
         prisma.image.count({ where: { taggingStatus: "FAILED" } }),
       ]);
       return { tagged, flagged, failed, waiting: all - tagged - failed };
+    },
+
+    async findId(imagePath) {
+      return (await prisma.image.findUnique({ where: { imagePath }, select: { id: true } }))?.id;
     },
 
     async claimForTagging(imagePath) {

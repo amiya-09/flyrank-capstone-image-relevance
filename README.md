@@ -6,10 +6,9 @@ If nothing fits, it says "no confident match" and explains why.
 
 FlyRank backend capstone by Amiya Singh.
 
-> **Status: it can rank the photos for a post. It does not refuse a wrong one yet.** Today the app starts,
-> answers `GET /health`, has 50 photos and 24 posts to work with, tags every photo with an AI, and shows
-> which photos are closest to a post. The guard that says "no confident match" comes next. The parts
-> marked *planned* below do not exist yet.
+> **Status: it suggests photos for a post, and refuses the wrong ones with a reason.** Approving or
+> rejecting a suggestion, and the final score on the posts I kept back, come next. The parts marked
+> *planned* below do not exist yet.
 
 ## Run it
 
@@ -137,9 +136,66 @@ How red foxes hunt in winter
 - **A high place is not a yes.** There is always a closest photo, also when nothing fits. The post about red
   pandas gets a red fox with 0.692, because the library has no red panda. That is higher than the 0.627 of
   the best photo for a post about dogs, which is right. So the score alone cannot decide. That is the
-  guard's job, and it is not built yet.
+  guard's job, in the next step.
 - **Flagged photos are never ranked.**
-- **The subject I typed in is not used here.** The guard will compare it with the photo as a separate check.
+- **The subject I typed in is not used here.** The guard compares it with the photo as a separate check.
+
+## Ask which photos fit a post
+
+This needs the tags and embeddings from the steps above. It asks no AI, so it is free, fast and needs no key.
+With the app running, ask for the fox post. The ids of the demo posts are in `data/posts.json`:
+
+```sh
+curl http://localhost:3000/posts/793ced29-5255-587b-83f4-bc43cf401a9d/images
+```
+
+The answer has the photos that passed (`suggestions`, closest first), the ones that did not (`refused`), and
+a reason for each. The same in the terminal:
+
+```sh
+docker compose run --rm --build match how-red-foxes-hunt-in-winter
+# or: npm run match -- how-red-foxes-hunt-in-winter
+```
+
+The guard looks at the 5 closest photos, not only the first, so a wolf in first place does not hide the fox in
+second. A photo has to pass three checks:
+
+| Check | What a refusal says |
+|---|---|
+| It shows what the post is about | `Subject mismatch: expected red fox, detected gray wolf` |
+| Its similarity is at least 0.60 | `Similarity 0.564 is below 0.60` |
+| The AI was at least 0.70 sure | `The AI was not sure what this is: confidence 0.40 is below 0.70` |
+
+**Force a photo.** This sends one photo through the same guard, however far down the ranking it is:
+
+```sh
+npm run match -- how-red-foxes-hunt-in-winter image-029.jpg
+# or: curl -X POST http://localhost:3000/posts/<post id>/images/<image id>/check
+```
+
+```
+How red foxes hunt in winter (should show: red fox)
+REJECTED   image-029.jpg  gray wolf  0.636
+Subject mismatch: expected red fox, detected gray wolf
+```
+
+The wolf's 0.636 is above the similarity limit, so only the subject check stops it.
+
+**Nothing fits.** The library has no red panda, so the post about red pandas gets this, with a reason for each
+of the 5 photos:
+
+```
+No confident match: none of the 5 closest photos passed (5 not showing red panda).
+```
+
+- **Other words for the same thing count.** The AI writes "gray wolf", "corgi" or "grizzly bear" where I
+  typed "wolf", "dog" or "brown bear". A longer name counts by itself, and the rest is a list written by hand
+  in [src/config/subjectNames.ts](src/config/subjectNames.ts). A less exact name does not count: "fox" is
+  refused for "red fox".
+- **Every decision is saved** with its score, limits and reason, and is never changed. Asking again adds
+  nothing unless the answer changed.
+- **"Not ready" is not "no match".** A post without an up-to-date embedding gets a 409 that says which job to
+  run. An unknown id gets a 404, and an id that is not a UUID a 400.
 
 ## Work on it
 
@@ -163,12 +219,12 @@ Images -----------------> vision model --> tags + caption + confidence    works
                                               +--> embedding of the tags  works
 Posts --------------------------------------> embedding of the text       works
 
-GET /posts/:id/images                                                     planned
-    --> rank images by similarity                                         works, as a command
-        --> mismatch guard: subject + similarity + confidence             planned
-            --> a suggested image, with the reason
-            --> or "no confident match", with the reasons
-                --> a person approves or rejects it
+GET /posts/:id/images                                                     works
+    --> rank images by similarity                                         works
+        --> mismatch guard: subject + similarity + confidence             works
+            --> suggested images, each with the reason                    works
+            --> or "no confident match", with the reasons                 works
+                --> a person approves or rejects it                       planned
 
 GET /health --> is the app up, and does the database answer?              works
 ```
@@ -215,7 +271,12 @@ the photos. Thank you to every photographer named in [data/images.json](data/ima
 
 ## Limitations
 
-- No guard, matching endpoint or review features yet. See the status note above.
+- No review features yet. See the status note above.
+- The list of other names is written by hand. If a name is missing, a good photo is refused. That is the safer
+  mistake, but a post about a new subject may need a new line in the list.
+- The guard only compares the subject, not what is happening. The post about teaching a dog to come gets a
+  photo of two dogs playing first, which I did not pick as a right answer.
+- The 0.60 for similarity is a starting point. Some right photos score only just above it.
 - If an embedding run is killed, the next one has to wait 15 minutes. Stopping it with Ctrl+C has no wait.
 - The confidence is the AI's own opinion of itself, and the 0.7 is a starting point. It gets tuned on
   the labelled posts later.

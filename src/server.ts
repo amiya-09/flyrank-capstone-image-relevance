@@ -2,6 +2,7 @@
 import { config as loadDotenv } from "dotenv";
 import { createApp } from "./app.js";
 import { type Env, InvalidEnvError, loadEnv } from "./config/env.js";
+import { connectSuggestions } from "./connectSuggestions.js";
 import { createLogger } from "./lib/logger.js";
 import { createDatabase } from "./repositories/database.js";
 import { createHealthService } from "./services/health.js";
@@ -17,7 +18,9 @@ const health = createHealthService({
   onDatabaseError: (error) => logger.error({ err: error }, "Database health check failed"),
 });
 
-const server = createApp({ health, logger }).listen(env.PORT, (error?: Error) => {
+const suggestions = connectSuggestions(database);
+
+const server = createApp({ health, suggestions, logger }).listen(env.PORT, (error?: Error) => {
   if (error) {
     logger.error({ err: error, port: env.PORT }, "Could not open the port");
     process.exit(1);
