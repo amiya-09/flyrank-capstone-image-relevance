@@ -23,6 +23,8 @@
     "db:seed": "tsx src/jobs/seed.ts",
     "pretag": "prisma generate",
     "tag": "tsx src/jobs/tagImage.ts",
+    "pretag:all": "prisma generate",
+    "tag:all": "tsx src/jobs/visionTaggingJob.ts",
     "test:unit": "vitest run --project unit"
   },
   "dependencies": {

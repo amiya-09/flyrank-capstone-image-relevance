@@ -6,9 +6,9 @@ If nothing fits, it says "no confident match" and explains why.
 
 FlyRank backend capstone by Amiya Singh.
 
-> **Status: it can tag one photo at a time. Matching is not built yet.** Today the app starts, answers
-> `GET /health`, has 50 photos and 24 posts to work with, and has a command that asks an AI what is in
-> one photo. The parts marked *planned* below do not exist yet.
+> **Status: it can tag the whole library. Matching is not built yet.** Today the app starts, answers
+> `GET /health`, has 50 photos and 24 posts to work with, and has a batch job that asks an AI what is in
+> every photo. The parts marked *planned* below do not exist yet.
 
 ## Run it
 
@@ -49,15 +49,44 @@ npm test
 
 `npm run test:unit` runs only the tests that need no database.
 
-## Tag a photo
+## Tag the photos
 
-This needs Node, the database with the demo data in it (see "Work on it"), and a free Gemini key from
-[Google AI Studio](https://aistudio.google.com/apikey). It does not need a credit card. Put the key in
-`.env` as `GEMINI_API_KEY`, then:
+This needs the demo data from "Run it" and a free Gemini key from
+[Google AI Studio](https://aistudio.google.com/apikey). It does not need a credit card. Copy
+`.env.example` to `.env`, put the key in it as `GEMINI_API_KEY`, then:
 
 ```sh
-npm run tag -- data/images/image-005.jpg
+docker compose run --rm --build tag
 ```
+
+With Node, `npm run tag:all` does the same. The job goes through the waiting photos one at a time, at
+most 15 a minute, so 50 photos take about 4 minutes:
+
+```
+45/50  image-045.jpg  arctic fox  0.95
+46/50  image-046.jpg  Gemini answered 503: This model is currently experiencing high demand. [...] Trying again in 2 s
+46/50  image-046.jpg  dog  0.95
+...
+This run: 50 tagged (1 flagged), 0 failed, 0 still waiting. It would cost $0.0319 at paid prices.
+```
+
+| What happens | What the job does |
+|---|---|
+| Gemini is busy | Waits 2, 4, 8, 16, then 32 seconds, or longer if Google asks for it |
+| Still no answer after that | Leaves the photo waiting and goes on. After 3 photos in a row it stops |
+| The key is refused, or the daily limit is used up | Stops at once, because trying again cannot help |
+| The budget is used up (`AI_BUDGET_USD`, $0.10 for one run) | Stops before the next call |
+| You press Ctrl+C | Finishes the photo it is on, then stops |
+| You run it again | Continues with the photos that are still waiting |
+
+If a photo failed or the job stopped early, it ends with `PROBLEM`, what to do about it, and exit code
+1. Each run is a row in the `JobRun` table with its progress, and every AI call is linked to its run.
+
+### One photo
+
+`npm run tag -- data/images/image-005.jpg` tags one photo and shows everything the AI said. It is also
+how you try a `FAILED` photo again, because the batch job leaves those alone. These rules are the same
+for both commands:
 
 | What happens | What you get |
 |---|---|
@@ -88,7 +117,7 @@ stops the app at startup and names the setting.
 ## How it fits together
 
 ```
-Images -----------------> vision model --> tags + caption + confidence    one at a time works, batch planned
+Images -----------------> vision model --> tags + caption + confidence    works
                                               |
                                               +--> embedding of the caption
 Posts --------------------------------------> embedding of the text       planned
@@ -145,9 +174,14 @@ the photos. Thank you to every photographer named in [data/images.json](data/ima
 
 ## Limitations
 
-- No batch tagging, matching or review features yet. See the status note above.
+- No matching or review features yet. See the status note above.
 - The confidence is the AI's own opinion of itself, and the 0.7 is a starting point. It gets tuned on
   the labelled posts later.
+- The AI does not always give the same photo the same confidence. A horse in thick fog got 0.4 in one
+  run and 0.85 in another, so it is flagged in some runs and not in others.
+- The budget is checked before each call, so a run can go over it by the price of one call.
+- If the job is killed while it is on a photo, that photo is left alone for 15 minutes. After that, the
+  next run picks it up.
 - A call that times out is logged with a cost of 0, because Google did not say how many tokens it used.
 - The answer key is one person's judgement, on a small and mostly animal set of photos.
 - The database password in `docker-compose.yml` is for local use only. Postgres and the app are

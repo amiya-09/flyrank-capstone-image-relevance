@@ -4,7 +4,7 @@ import type { ImageTags } from "../schemas/visionOutput.schema.js";
 
 /**
  * A run that crashed leaves its image IN_PROGRESS. After this long, another run may take it over.
- * It is far longer than tagging one image can take.
+ * It is longer than tagging one image can take, even with every retry and every wait.
  */
 const STALE_CLAIM_MS = 15 * 60 * 1000;
 
@@ -14,9 +14,24 @@ export type TaggingClaim =
   | { outcome: "busy" }
   | { outcome: "unknown-image" };
 
+export interface LibraryCounts {
+  tagged: number;
+  /** How many of the tagged ones are flagged. */
+  flagged: number;
+  failed: number;
+  /** Everything else, so also a photo that another run is tagging right now. */
+  waiting: number;
+}
+
 export interface ImageRepository {
   /** Adds the paths that are not there yet, waiting to be tagged. Returns how many were added. */
   addMissing(imagePaths: string[]): Promise<number>;
+  /**
+   * The paths that need tags, in order. Leaves out FAILED images: asking again would most likely cost
+   * the same and fail the same way, so a person decides.
+   */
+  findWaiting(): Promise<string[]>;
+  countLibrary(): Promise<LibraryCounts>;
   /** Marks the image as IN_PROGRESS. Of two runs at the same moment, only one gets the claim. */
   claimForTagging(imagePath: string): Promise<TaggingClaim>;
   /** Saves the tags and marks the image as COMPLETED, both or neither. */
@@ -35,6 +50,30 @@ export function createImageRepository(prisma: PrismaClient): ImageRepository {
         skipDuplicates: true,
       });
       return count;
+    },
+
+    async findWaiting() {
+      const images = await prisma.image.findMany({
+        where: {
+          OR: [
+            { taggingStatus: { in: ["PENDING", "NEEDS_RETAGGING"] } },
+            { taggingStatus: "IN_PROGRESS", updatedAt: { lt: new Date(Date.now() - STALE_CLAIM_MS) } },
+          ],
+        },
+        orderBy: { imagePath: "asc" },
+        select: { imagePath: true },
+      });
+      return images.map((image) => image.imagePath);
+    },
+
+    async countLibrary() {
+      const [all, tagged, flagged, failed] = await Promise.all([
+        prisma.image.count(),
+        prisma.image.count({ where: { taggingStatus: "COMPLETED" } }),
+        prisma.image.count({ where: { taggingStatus: "COMPLETED", metadata: { isFlagged: true } } }),
+        prisma.image.count({ where: { taggingStatus: "FAILED" } }),
+      ]);
+      return { tagged, flagged, failed, waiting: all - tagged - failed };
     },
 
     async claimForTagging(imagePath) {

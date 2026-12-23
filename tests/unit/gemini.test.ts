@@ -99,6 +99,38 @@ describe("errors say whether trying again can help", () => {
     expect(seen).toHaveLength(1);
   });
 
+  /** What Google really sends when a free limit is reached. */
+  const quotaError = (quotaId: string, retryDelay: string) => ({
+    error: {
+      message: "You exceeded your current quota",
+      details: [
+        { "@type": "type.googleapis.com/google.rpc.QuotaFailure", violations: [{ quotaId }] },
+        { "@type": "type.googleapis.com/google.rpc.Help", links: [] },
+        { "@type": "type.googleapis.com/google.rpc.RetryInfo", retryDelay },
+      ],
+    },
+  });
+
+  test("the limit per minute passes on how long Google asks us to wait", async () => {
+    const body = quotaError("GenerateRequestsPerMinutePerProjectPerModel-FreeTier", "13.5s");
+    const { vision } = await fakeGoogle(reply(body, 429));
+    const error = await errorFrom(vision.describeImage(request));
+    expect(error).toMatchObject({ isTemporary: true, retryAfterMs: 13_500 });
+  });
+
+  test("the limit per day is not worth retrying, even though Google says to wait 14 seconds", async () => {
+    const body = quotaError("GenerateRequestsPerDayPerProjectPerModel-FreeTier", "14s");
+    const { vision } = await fakeGoogle(reply(body, 429));
+    const error = await errorFrom(vision.describeImage(request));
+    expect(error.isTemporary).toBe(false);
+    expect(error.message).toContain("daily limit is used up");
+  });
+
+  test("a wait of more than a minute is not worth sitting through", async () => {
+    const { vision } = await fakeGoogle(reply(quotaError("SomeNewLimit", "2970.9s"), 429));
+    expect((await errorFrom(vision.describeImage(request))).isTemporary).toBe(false);
+  });
+
   test("a web page instead of JSON", async () => {
     const { vision } = await fakeGoogle(reply("<html>Bad gateway</html>", 502));
     expect((await errorFrom(vision.describeImage(request))).message).toContain("no reason given");

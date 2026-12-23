@@ -61,6 +61,17 @@ describe("loadAiEnv", () => {
     expect(() => loadAiEnv({ GEMINI_API_KEY: "  " })).toThrow("GEMINI_API_KEY: is missing");
   });
 
+  test("the budget is $0.10 unless .env says otherwise", () => {
+    expect(loadAiEnv({ GEMINI_API_KEY: "k", AI_BUDGET_USD: "" }).AI_BUDGET_USD).toBe(0.1);
+    expect(loadAiEnv({ GEMINI_API_KEY: "k", AI_BUDGET_USD: "0.002" }).AI_BUDGET_USD).toBe(0.002);
+  });
+
+  test.each(["0", "-1", "lots", "Infinity"])("refuses a budget of %s", (AI_BUDGET_USD) => {
+    expect(() => loadAiEnv({ GEMINI_API_KEY: "k", AI_BUDGET_USD })).toThrow(
+      "AI_BUDGET_USD: must be a number above 0",
+    );
+  });
+
   test("the app itself starts without a key", () => {
     expect(() => loadEnv(valid)).not.toThrow();
   });

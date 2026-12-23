@@ -62,6 +62,9 @@ JobRun ──1:n── AiCall   one row per AI call, linked to the image or post
 - **Embeddings remember** their model and a fingerprint of their text, so an old one can be spotted.
 - **Costs are what the call would cost at paid prices.** The free tier charges $0, and the budget cap
   needs a number to count. Failed calls and retries are logged too.
+- **A job knows when to stop.** It waits and tries again when the AI is busy. It stops when the budget
+  is used up, when the key is refused, or when three images in a row get no answer. Images it did not
+  reach stay waiting for the next run.
 - **Running a job twice is safe.** A file can only be added once, and an image can only have one set of
   tags and one embedding.
 

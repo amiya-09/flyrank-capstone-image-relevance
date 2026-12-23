@@ -74,7 +74,7 @@ function explain(photo: string, result: TaggingResult): string {
     case "failed":
       return `${photo}: FAILED. ${result.reason}`;
     case "provider-error": {
-      const advice = result.isTemporary ? "Try again later." : "Trying again will not help until this is fixed.";
+      const advice = result.isTemporary ? "Try again later." : "Trying again right now will not help.";
       return `${photo}: not tagged, still waiting. ${result.reason}\n${advice}`;
     }
     case "busy":

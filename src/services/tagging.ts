@@ -1,7 +1,8 @@
 // Tags one image: ask the vision model, check its answer, and save it only if it passes.
-// It knows nothing about batches. Piece 4 calls it once for each image.
+// It knows nothing about batches. taggingBatch.ts calls it once for each image.
 import { AiProviderError, type VisionModel } from "../lib/aiClient.js";
 import { estimateCostUsd, type ModelPrice } from "../lib/costTracker.js";
+import { createBackoff } from "../lib/retry.js";
 import type { AiCallRepository } from "../repositories/aiCallRepository.js";
 import type { ImageRepository } from "../repositories/imageRepository.js";
 import { checkVisionOutput, type ImageTags, visionAnswerJsonSchema } from "../schemas/visionOutput.schema.js";
@@ -38,7 +39,14 @@ interface TaggingDependencies {
   aiCalls: AiCallRepository;
   readImage: (imagePath: string) => Promise<Buffer>;
   confidenceThreshold: number;
+  /** How many answers may break the rules before the image is marked FAILED. */
   maxAttempts: number;
+  /** What to do when the provider is busy. Without this, the image goes back to waiting at once. */
+  retry?: {
+    waitsMs: readonly number[];
+    sleep: (ms: number) => Promise<void>;
+    onWait: (reason: string, waitMs: number) => void;
+  };
 }
 
 export function createTaggingService({
@@ -49,10 +57,12 @@ export function createTaggingService({
   readImage,
   confidenceThreshold,
   maxAttempts,
+  retry,
 }: TaggingDependencies): TaggingService {
   async function askUntilValid(imageId: string, data: Buffer): Promise<TaggingResult> {
-    let problem = "";
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const backoff = createBackoff(retry?.waitsMs ?? []);
+    let badAnswers = 0;
+    for (let attempt = 1; ; attempt++) {
       const call = { kind: "VISION", model: vision.name, attempt, imageId } as const;
 
       let reply;
@@ -65,9 +75,17 @@ export function createTaggingService({
         });
       } catch (error) {
         if (!(error instanceof AiProviderError)) throw error;
-        await aiCalls.record({ ...call, status: "ERROR", estimatedCostUsd: 0, errorMessage: error.message });
-        await images.release(imageId);
-        return { outcome: "provider-error", reason: error.message, isTemporary: error.isTemporary };
+        const { message: reason, isTemporary, retryAfterMs } = error;
+        await aiCalls.record({ ...call, status: "ERROR", estimatedCostUsd: 0, errorMessage: reason });
+
+        const waitMs = isTemporary ? backoff.nextWait(retryAfterMs) : undefined;
+        if (!retry || waitMs === undefined) {
+          await images.release(imageId);
+          return { outcome: "provider-error", reason, isTemporary };
+        }
+        retry.onWait(reason, waitMs);
+        await retry.sleep(waitMs);
+        continue;
       }
 
       const check = reply.stoppedBecause
@@ -88,12 +106,14 @@ export function createTaggingService({
         await images.saveTags(imageId, check.tags, isFlagged);
         return { outcome: "tagged", tags: check.tags, isFlagged };
       }
-      problem = check.problem;
-    }
 
-    const reason = `No valid answer in ${maxAttempts} attempts. Last problem: ${problem}`;
-    await images.markFailed(imageId, reason);
-    return { outcome: "failed", reason };
+      badAnswers++;
+      if (badAnswers === maxAttempts) {
+        const reason = `No valid answer in ${maxAttempts} attempts. Last problem: ${check.problem}`;
+        await images.markFailed(imageId, reason);
+        return { outcome: "failed", reason };
+      }
+    }
   }
 
   return {

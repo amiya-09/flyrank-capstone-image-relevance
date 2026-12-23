@@ -8,6 +8,7 @@ export interface NewAiCall {
   status: AiCallStatus;
   attempt: number;
   imageId?: string;
+  jobRunId?: string;
   usage?: TokenUsage | undefined;
   estimatedCostUsd: number;
   errorMessage?: string | undefined;
