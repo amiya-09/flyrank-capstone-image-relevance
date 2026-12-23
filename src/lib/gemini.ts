@@ -8,6 +8,9 @@ const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta";
 
 const TEMPORARY_STATUSES = new Set([408, 429]);
 
+/** The limits per minute never ask for more than this. A longer wait is not worth sitting through. */
+const LONGEST_WAIT_MS = 60_000;
+
 interface GeminiOptions {
   apiKey: string;
   model: string;
@@ -36,7 +39,21 @@ const replySchema = z.object({
     .optional(),
 });
 
-const errorSchema = z.object({ error: z.object({ message: z.string() }) });
+/** The details are a mix of different things. The two we read are which limit was hit, and the wait. */
+const errorSchema = z.object({
+  error: z.object({
+    message: z.string(),
+    details: z
+      .array(
+        z.object({
+          violations: z.array(z.object({ quotaId: z.string().optional() })).optional(),
+          retryDelay: z.string().optional(),
+        }),
+      )
+      .optional()
+      .catch(undefined),
+  }),
+});
 
 export function createGeminiVision({
   apiKey,
@@ -77,10 +94,7 @@ export function createGeminiVision({
         throw new AiProviderError(`Gemini ${problem}`, true, { cause: error });
       }
 
-      if (status !== 200) {
-        const isTemporary = status >= 500 || TEMPORARY_STATUSES.has(status);
-        throw new AiProviderError(`Gemini answered ${status}: ${errorMessage(text)}`, isTemporary);
-      }
+      if (status !== 200) throw toProviderError(status, text);
       return toModelReply(text);
     },
   };
@@ -108,9 +122,31 @@ function toModelReply(body: string): ModelReply {
   return reply;
 }
 
-function errorMessage(body: string): string {
+function toProviderError(status: number, body: string): AiProviderError {
   const parsed = errorSchema.safeParse(parseJson(body));
-  return parsed.success ? parsed.data.error.message.slice(0, 300) : "no reason given";
+  const { message, details = [] } = parsed.success ? parsed.data.error : { message: "no reason given" };
+
+  // Google also sends a wait of a few seconds with the daily limit, so the name of the limit decides.
+  const isDailyLimit = details.some(({ violations }) =>
+    violations?.some(({ quotaId }) => quotaId?.includes("PerDay")),
+  );
+  if (isDailyLimit) {
+    const reset = "It resets at midnight Pacific time";
+    return new AiProviderError(`Gemini answered ${status}: the daily limit is used up. ${reset}`, false);
+  }
+
+  const retryAfterMs = toMilliseconds(details.find(({ retryDelay }) => retryDelay)?.retryDelay);
+  const isTemporary =
+    (status >= 500 || TEMPORARY_STATUSES.has(status)) && (retryAfterMs ?? 0) <= LONGEST_WAIT_MS;
+  return new AiProviderError(`Gemini answered ${status}: ${message.slice(0, 300)}`, isTemporary, {
+    retryAfterMs,
+  });
+}
+
+/** Google writes a wait as seconds, like "13.5s". */
+function toMilliseconds(delay: string | undefined): number | undefined {
+  const seconds = /^(\d+(?:\.\d+)?)s$/.exec(delay ?? "")?.[1];
+  return seconds === undefined ? undefined : Math.ceil(Number(seconds) * 1000);
 }
 
 function parseJson(text: string): unknown {

@@ -4,6 +4,8 @@ import { z } from "zod";
 
 const portRule = { error: "must be a whole number from 1 to 65535" };
 
+const budgetRule = { error: "must be a number above 0" };
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number(portRule).int(portRule).min(1, portRule).max(65535, portRule).default(3000),
@@ -19,6 +21,8 @@ export type Env = z.infer<typeof envSchema>;
 const aiEnvSchema = z.object({
   GEMINI_API_KEY: z.string({ error: "is missing" }).trim(),
   GEMINI_VISION_MODEL: z.string().trim().default("gemini-3.5-flash-lite"),
+  /** The most one run of a background job may spend, counted at paid prices. */
+  AI_BUDGET_USD: z.coerce.number(budgetRule).positive(budgetRule).default(0.1),
 });
 
 export type AiEnv = z.infer<typeof aiEnvSchema>;

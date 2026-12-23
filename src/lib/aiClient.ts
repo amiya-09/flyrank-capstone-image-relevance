@@ -35,10 +35,17 @@ export class AiProviderError extends Error {
 
   constructor(
     message: string,
-    /** True when the same call may work later, such as after a rate limit. False for a bad key. */
+    /**
+     * True when the same call may work within a minute or so, such as after a timeout.
+     * False for a bad key or a daily limit.
+     */
     readonly isTemporary: boolean,
-    options?: ErrorOptions,
+    { retryAfterMs, ...options }: ErrorOptions & { retryAfterMs?: number | undefined } = {},
   ) {
     super(message, options);
+    this.retryAfterMs = retryAfterMs;
   }
+
+  /** How long the provider asked us to wait, if it said so. */
+  readonly retryAfterMs: number | undefined;
 }

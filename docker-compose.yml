@@ -66,5 +66,23 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # Tags every waiting photo with the real AI. Not part of `up`: put GEMINI_API_KEY in .env, then run
+  #   docker compose run --rm --build tag
+  tag:
+    build:
+      context: .
+      target: app
+    command: ["node", "dist/src/jobs/visionTaggingJob.js"]
+    profiles: ["tag"]
+    environment:
+      DATABASE_URL: postgresql://app:app@db:5432/image_relevance
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_VISION_MODEL: ${GEMINI_VISION_MODEL:-}
+      AI_BUDGET_USD: ${AI_BUDGET_USD:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
 volumes:
   db-data:

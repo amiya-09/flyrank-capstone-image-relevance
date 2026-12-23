@@ -110,3 +110,29 @@ and the second was refused because of its service account. The assistant first t
 project was mine, which was a guess and wrong. Gemini also answered "high demand, try again later" on
 3 of my first 22 calls. Nothing was lost, because those photos went back to waiting, but it shows why
 the batch job in piece 4 has to wait and try again by itself.
+
+## Piece 4: tag all the photos
+
+**What I built.** One command that goes through every waiting photo and tags it. It shows its progress,
+waits when Gemini is busy, and stops when the budget is used up. If I stop it or it breaks, I run it
+again and it continues with the photos that are left. The first real run tagged all 50 photos in 3
+minutes and 22 seconds. Gemini was busy once, the job waited 2 seconds, and the second try worked.
+
+**Choices I agreed to before any code was written.** One photo at a time, at most 15 a minute, because
+Google does not publish the free limit. A budget of $0.10 for each run, counted at paid prices, even
+though I pay nothing. And a photo that failed three times is not tried again by itself, because it
+would most likely cost the same and fail the same way.
+
+**Where AI helped.** It wrote the job and its tests, and looked up what Google really sends when a limit
+is reached. That mattered: when the daily limit is used up, Google still says "try again in 14 seconds".
+A job that believes this would keep asking for nothing. Mine reads the name of the limit, and stops.
+
+**Where AI was wrong.** Its first version reported wrong numbers when two runs worked at the same time.
+Each photo was tagged and paid for once, which was right, but each run said the photos the other one had
+done were "still waiting". A test with two runs at once showed it, and it was fixed before the real run.
+
+**What I noticed.** The AI is not steady. The horse in thick fog got 0.4 in piece 3, 0.85 in the full
+run, and 0.4 again in a test run after that. So it is flagged on some days and not on others. The label
+itself was right every time. I did not change anything for it, but piece 8 can't treat one confidence as
+an exact number. The AI also uses other words than my posts: "gray wolf" where I typed "wolf", and
+"person" where I typed "cyclist". The labels are fine, but the guard in piece 6 has to deal with that.
