@@ -298,3 +298,30 @@ Only an empty one shows what a new person sees.
 it, and I didn't notice either. In this piece it first told me that the app never shows a photo's id, which was not true:
 the answer for a wolf post has it. Its first version of the new diagram was also harder to follow than
 the old one, so it was drawn again.
+
+## Piece 10: the demo
+
+**What I built.** The script for showing this project in 6 minutes: [DEMO.md](DEMO.md). For each step it has what I type,
+what appears and what I say. It also has what to do when something breaks, and the questions I expect. `demo.sh` has
+short commands for the stage, so that I don't have to copy ids and tokens while people watch. `npm run rank` got one new
+option, `--all`, which shows every photo and not only the first five.
+
+**What was missing.** The brief wants to see the wolf and the dog far below the fox. My app only listed the five closest
+photos, and there is no wolf or dog in those. The other problem was time: tagging all 50 photos takes about 5 minutes, and
+that is almost the whole demo.
+
+**Choices I agreed to before any code was written.** I tag about five photos live, stop the job, and load the saved
+answers for the rest. That needed no new code, because the demo seed only fills in what is missing. And I use the terminal
+and open the photos next to it, instead of building a web page. The brief does not ask for one, and new code just before
+a demo is a new thing that can break.
+
+**The part I like most.** For "approve one, reject one" I use my post about why wolves howl. It is the post that my system
+got wrong in the final score. One photo shows a wolf that howls, the other a pack that is running. The guard lets both
+through, and a person sees the difference in a second. It is better to show a weak spot than to hide it.
+
+**Where AI helped.** It wrote the option, the short commands, the tests and the first draft of the script, and went
+through every step on an empty database with the real AI.
+
+**Where AI was wrong.** Its first version of the short command for reviews sent an empty note when I gave none, so my own
+app refused the approval. The checks from piece 7 caught it. And when several lines were pasted at once, Docker swallowed
+the second one, so the login never happened. That only came out by typing the script into a real terminal.

@@ -10,7 +10,7 @@ FlyRank backend capstone by Amiya Singh.
 > building. For the posts where no photo fits, it refused every time. [How I measured it](#how-good-is-it).
 
 [Run it](#run-it) | [Check it yourself](#check-it-yourself) | [How it fits together](#how-it-fits-together) |
-[Tests](#run-the-tests) | [Score](#how-good-is-it) | [Limitations](#limitations)
+[Tests](#run-the-tests) | [Score](#how-good-is-it) | [Limitations](#limitations) | [Live demo](DEMO.md)
 
 ## Run it
 
@@ -240,9 +240,12 @@ How red foxes hunt in winter
 4  image-009.jpg  red fox     0.723
 5  image-030.jpg  red fox     0.720
 
-48 photos ranked.
+48 photos ranked. Add --all to see every one.
 2 left out: the AI was not sure what they show.
 ```
+
+With `--all` after the name of the post you see the whole list. After `seed-demo`, the first wolf is in place 8 and the
+first dog in place 25.
 
 - **A high place is not a yes.** There is always a closest photo, also when nothing fits. The post about red
   pandas gets a red fox with 0.692, because the library has no red panda. That is higher than the 0.627 of
@@ -507,6 +510,6 @@ the photos. Thank you to every photographer named in [data/images.json](data/ima
 
 [docs/DESIGN.md](docs/DESIGN.md) is the one-page design: the tables, the matching rules and the
 API. [EVIDENCE.md](EVIDENCE.md) has the proof for each requirement, [BUILDLOG.md](BUILDLOG.md) is the
-honest build story, and [capstone.yaml](capstone.yaml) is read by the evaluator.
+honest build story, [DEMO.md](DEMO.md) is the script for showing it live in 6 minutes, and [capstone.yaml](capstone.yaml) is read by the evaluator.
 
 [MIT licence](LICENSE).
