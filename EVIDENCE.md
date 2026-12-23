@@ -3,7 +3,7 @@
 One pasted proof for each Definition of Done box in section 6 of the brief. A box is ticked only
 when its piece has been merged and the real output is pasted under it.
 
-**Ticked so far: 6 of 14.**
+**Ticked so far: 10 of 14.**
 
 ## AI processing
 
@@ -154,7 +154,32 @@ when its piece has been merged and the real output is pasted under it.
 
 ## Matching system
 
-- [ ] Image and post embeddings are stored; posts return ranked image suggestions.
+- [x] Image and post embeddings are stored; posts return ranked image suggestions.
+
+  All 50 photos and 24 posts have an embedding of 768 numbers:
+
+  ```
+   photos | posts | numbers
+  --------+-------+---------
+       50 |    24 |     768
+  ```
+
+  The red fox post, `GET /posts/793ced29-5255-587b-83f4-bc43cf401a9d/images` (shortened to the main fields):
+
+  ```
+  "status": "SUGGESTED"
+  "reason": "4 of the 5 closest photos passed every check"
+
+  suggestions
+  {"rank":1,"imagePath":"data/images/image-048.jpg","subject":"red fox","similarity":0.7845622144757125}
+  {"rank":2,"imagePath":"data/images/image-016.jpg","subject":"red fox","similarity":0.7479629971678614}
+  {"rank":3,"imagePath":"data/images/image-005.jpg","subject":"red fox","similarity":0.720124657015736}
+  {"rank":4,"imagePath":"data/images/image-033.jpg","subject":"red fox","similarity":0.7119790510196794}
+
+  refused
+  {"rank":5,"imagePath":"data/images/image-045.jpg","subject":"arctic fox","similarity":0.7111625194623765}
+  ```
+
 - [x] Semantic matching works for equivalent concepts: "red fox" matches "Vulpes vulpes".
 
   The post "Vulpes vulpes: a species profile" never says "fox". `npm run rank -- vulpes-vulpes-species-profile`:
@@ -180,9 +205,73 @@ when its piece has been merged and the real output is pasted under it.
 
 ## Safety layer
 
-- [ ] The mismatch guard rejects incorrect recommendations: the wolf-on-a-fox-post scenario provably fails.
-- [ ] Rejections include a human-readable explanation.
-- [ ] When no image clears the bar, the system answers "no confident match" with reasons.
+- [x] The mismatch guard rejects incorrect recommendations: the wolf-on-a-fox-post scenario provably fails.
+
+  A real gray wolf forced onto the red fox post, `POST /posts/:id/images/:imageId/check` (some fields left out).
+  Its similarity is above the limit, so the subject check is what stops it:
+
+  ```
+  {
+    "post": { "title": "How red foxes hunt in winter", "expectedSubject": "red fox" },
+    "status": "REJECTED",
+    "reason": "Subject mismatch: expected red fox, detected gray wolf",
+    "imagePath": "data/images/image-029.jpg",
+    "subject": "gray wolf",
+    "similarity": 0.6361872695640709,
+    "confidence": 0.95,
+    "thresholds": { "similarity": 0.6, "confidence": 0.7 }
+  }
+  ```
+
+  From `npm test`:
+
+  ```
+  ✓ tests/unit/mismatchGuard.test.ts > a wolf is refused for a post about red foxes, however close and sure it is
+  ✓ tests/integration/suggestions.test.ts > GET /posts/:postId/images > a wolf in first place is refused, and the fox in second is still found
+  ✓ tests/integration/suggestions.test.ts > POST /posts/:postId/images/:imageId/check > forcing a wolf onto the fox post is refused, and says why
+  ```
+
+- [x] Rejections include a human-readable explanation.
+
+  Real answers from `npm run match`, one for a wrong subject and one that failed two checks:
+
+  ```
+  Subject mismatch: expected red fox, detected gray wolf
+  Subject mismatch: expected cyclist, detected desk setup; similarity 0.597 is below 0.60
+  ```
+
+  From `npm test`, one for each check, and one that failed all three:
+
+  ```
+  ✓ tests/unit/mismatchGuard.test.ts > a wolf is refused for a post about red foxes, however close and sure it is
+  ✓ tests/unit/mismatchGuard.test.ts > the right animal is refused when it is not close enough to the post
+  ✓ tests/unit/mismatchGuard.test.ts > the right animal is refused when the AI was not sure
+  ✓ tests/unit/mismatchGuard.test.ts > a refusal names every check that failed
+  ```
+
+- [x] When no image clears the bar, the system answers "no confident match" with reasons.
+
+  The library has no red panda. These are the rows that were saved for the post about red pandas:
+
+  ```
+   rank |  status  | score |                                      reason
+  ------+----------+-------+-----------------------------------------------------------------------------------
+      1 | REJECTED | 0.702 | Subject mismatch: expected red panda, detected red fox
+      2 | REJECTED | 0.674 | Subject mismatch: expected red panda, detected red fox
+      3 | REJECTED | 0.669 | Subject mismatch: expected red panda, detected red fox
+      4 | REJECTED | 0.665 | Subject mismatch: expected red panda, detected red fox
+      5 | REJECTED | 0.658 | Subject mismatch: expected red panda, detected red fox
+        | NO_MATCH |       | No confident match: none of the 5 closest photos passed (5 not showing red panda)
+  ```
+
+  The posts about a dripping tap and about sea turtles have no right photo either, and got the same answer.
+
+  From `npm test`:
+
+  ```
+  ✓ tests/integration/suggestions.test.ts > GET /posts/:postId/images > when nothing fits, it says 'no confident match' with the reasons
+  ✓ tests/integration/suggestions.test.ts > a question that cannot be answered gets a clean error > a post without an embedding is not ready. That is not the same as 'no match'
+  ```
 
 ## Backend
 
