@@ -58,7 +58,7 @@ database. [Tag the photos](#tag-the-photos) says how to get a key.
 docker compose down -v
 docker compose up --build                 # and the rest in another terminal
 docker compose run --rm --build seed      # not seed-demo
-docker compose run --rm --build tag       # about 4 minutes
+docker compose run --rm --build tag       # 4 to 6 minutes
 docker compose run --rm --build embed     # about 5 minutes
 ```
 
