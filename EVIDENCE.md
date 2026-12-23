@@ -3,7 +3,7 @@
 One pasted proof for each Definition of Done box in section 6 of the brief. A box is ticked only
 when its piece has been merged and the real output is pasted under it.
 
-**Ticked so far: 13 of 14.**
+**Ticked: 14 of 14.**
 
 ## AI processing
 
@@ -436,4 +436,63 @@ when its piece has been merged and the real output is pasted under it.
   The same number is at the top of the [README](README.md), with how it was measured in
   [How good is it?](README.md#how-good-is-it) A test fails if the two are different.
 
-- [ ] README with architecture explanation and diagram; submission-pack files from section 11 present.
+- [x] README with architecture explanation and diagram; submission-pack files from section 11 present.
+
+  | File | What is in it |
+  |---|---|
+  | [README.md](README.md) | [How to run and seed it](README.md#run-it), [a diagram and the layers](README.md#how-it-fits-together), [one command for each check in the brief](README.md#check-it-yourself), [limitations](README.md#limitations) |
+  | [capstone.yaml](capstone.yaml) | `run`, `seed`, `test`, `eval`, `base_url`, and the addresses to call |
+  | [EVIDENCE.md](EVIDENCE.md) | This file |
+  | [BUILDLOG.md](BUILDLOG.md) | Where AI helped, where it was wrong and what I changed, for every piece |
+  | [.env.example](.env.example) | Every setting, with safe values |
+
+  The commands from `capstone.yaml` on a fresh copy, with an empty database and no key. First `run`, then `seed`
+  (log lines shortened):
+
+  ```
+  {"images":{"added":50,"alreadyThere":0},"posts":{"added":24,"alreadyThere":0},"msg":"Demo data is in the database"}
+  {"photosTagged":50,"photosEmbedded":50,"postsEmbedded":24,"msg":"Added the AI answers that were saved on 2026-12-23. No AI was asked"}
+  ```
+
+  Then the three addresses for the fox, the wolf and the red panda, as they are in the file (only the main fields):
+
+  ```
+  GET /posts/793ced29-5255-587b-83f4-bc43cf401a9d/images
+    SUGGESTED  4 of the 5 closest photos passed every check
+    1  image-048.jpg  red fox     0.785
+    2  image-016.jpg  red fox     0.774
+    3  image-045.jpg  arctic fox  0.715  Subject mismatch: expected red fox, detected arctic fox
+    4  image-005.jpg  red fox     0.715
+    5  image-030.jpg  red fox     0.708
+
+  POST /posts/793ced29-5255-587b-83f4-bc43cf401a9d/images/278c325e-106e-57de-9d1c-14861cf8868a/check
+    REJECTED   Subject mismatch: expected red fox, detected gray wolf
+
+  GET /posts/5284504b-7a67-534b-962c-c9eb07c4182d/images
+    NO_MATCH   No confident match: none of the 5 closest photos passed (5 not showing red panda)
+  ```
+
+  All the tests and the score on the same copy:
+
+  ```
+  unit         Test Files  20 passed (20)   Tests  216 passed (216)
+  integration  Test Files  14 passed (14)   Tests  163 passed (163)
+
+  Top-1 precision: 93% (25 of 27 first suggestions were right)
+  ```
+
+  The demo seed asks no AI, so here is the real AI run that its answers come from. Every one of the 132 calls has a
+  cost row, linked to its photo or post, also the 8 where Gemini was busy:
+
+  ```
+     kind    |  status   | total | succeeded | failed |   took
+  -----------+-----------+-------+-----------+--------+----------
+   TAGGING   | COMPLETED |    50 |        50 |      0 | 00:05:19
+   EMBEDDING | COMPLETED |    74 |        74 |      0 | 00:04:52
+
+     kind    |  status   | calls |    cost    | not_linked
+  -----------+-----------+-------+------------+------------
+   VISION    | SUCCEEDED |    50 | 0.03199310 |          0
+   VISION    | ERROR     |     8 | 0.00000000 |          0
+   EMBEDDING | SUCCEEDED |    74 | 0.00077620 |          0
+  ```
