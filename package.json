@@ -33,7 +33,13 @@
     "match": "tsx src/jobs/matchPost.ts",
     "prereviewer": "prisma generate",
     "reviewer": "tsx src/jobs/addReviewer.ts",
-    "test:unit": "vitest run --project unit"
+    "test:unit": "vitest run --project unit",
+    "preeval": "prisma generate",
+    "eval": "tsx eval/run.ts",
+    "preeval:tune": "prisma generate",
+    "eval:tune": "tsx eval/tune.ts",
+    "preeval:record": "prisma generate",
+    "eval:record": "tsx eval/record.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.0",
