@@ -3,7 +3,7 @@
 One pasted proof for each Definition of Done box in section 6 of the brief. A box is ticked only
 when its piece has been merged and the real output is pasted under it.
 
-**Ticked so far: 3 of 14.**
+**Ticked so far: 4 of 14.**
 
 ## AI processing
 
@@ -66,7 +66,59 @@ when its piece has been merged and the real output is pasted under it.
   ✓ tests/integration/tagging.test.ts > a confidence of 0.7 with a threshold of 0.7: flagged is false
   ```
 
-- [ ] Images are processed through a batch background job with retries.
+- [x] Images are processed through a batch background job with retries.
+
+  A real run on all 50 photos: `npm run tag:all` (most lines left out, and the error text shortened). Gemini
+  was busy once, and the job waited and tried again by itself:
+
+  ```
+   1/50  image-001.jpg  dog  0.95
+   2/50  image-002.jpg  pourover coffee maker  0.95
+  ...
+  34/50  image-034.jpg  fox  0.40  FLAGGED
+  ...
+  46/50  image-046.jpg  Gemini answered 503: This model is currently experiencing high demand. [...] Trying again in 2 s
+  46/50  image-046.jpg  dog  0.95
+  ...
+  50/50  image-050.jpg  coyote  0.95
+
+  This run: 50 tagged (1 flagged), 0 failed, 0 still waiting. It would cost $0.0319 at paid prices.
+  The library: 50 tagged (1 flagged), 0 failed, 0 waiting.
+  ```
+
+  The same run in the database, and both calls for photo 046:
+
+  ```
+    kind   |  status   | total | succeeded | failed |   took
+  ---------+-----------+-------+-----------+--------+----------
+   TAGGING | COMPLETED |    50 |        50 |      0 | 00:03:22
+
+           imagePath         | attempt |  status   |    cost
+  ---------------------------+---------+-----------+------------
+   data/images/image-046.jpg |       1 | ERROR     | 0.00000000
+   data/images/image-046.jpg |       2 | SUCCEEDED | 0.00064570
+  ```
+
+  A budget of $0.001, on a database where all 50 photos were still waiting:
+
+  ```
+  This run: 2 tagged (0 flagged), 0 failed, 48 still waiting. It would cost $0.0013 at paid prices.
+  PROBLEM
+    The run stopped early: The budget of $0.001 is used up
+    Run it again to continue with the photos that are waiting.
+  ```
+
+  From `npm test` (some of the 21 cases):
+
+  ```
+  ✓ tests/integration/taggingBatch.test.ts > running it twice > the second run asks the AI nothing, and saves no empty run
+  ✓ tests/integration/taggingBatch.test.ts > running it twice > two runs at the same moment never pay for the same photo twice
+  ✓ tests/integration/taggingBatch.test.ts > when the AI provider is busy > waits longer each time, then carries on, and logs every try
+  ✓ tests/integration/taggingBatch.test.ts > when the AI provider is busy > three photos in a row without an answer stop the run
+  ✓ tests/integration/taggingBatch.test.ts > a refused key or a used up daily limit stops the run at once
+  ✓ tests/integration/taggingBatch.test.ts > the budget > stops the run before the next call, and the next run continues
+  ```
+
 - [ ] Vision and embedding costs are tracked per call.
 
 ## Matching system
