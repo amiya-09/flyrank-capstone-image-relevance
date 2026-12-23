@@ -52,13 +52,13 @@ model ImageMetadata {
   updatedAt  DateTime @updatedAt
 }
 
-/// The embedding of an image's caption.
+/// The embedding of an image's label and caption.
 model ImageVector {
   id         String   @id @default(uuid())
   imageId    String   @unique
   image      Image    @relation(fields: [imageId], references: [id])
   embedding  Float[]
-  /// Embeddings from different models cannot be compared, so each one remembers its model.
+  /// The model, size and text format it was made with. Only embeddings with the same value can be compared.
   model      String
   /// Fingerprint of the text that was embedded. If the text changes, the embedding is out of date.
   sourceHash String

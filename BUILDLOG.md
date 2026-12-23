@@ -136,3 +136,35 @@ run, and 0.4 again in a test run after that. So it is flagged on some days and n
 itself was right every time. I did not change anything for it, but piece 8 can't treat one confidence as
 an exact number. The AI also uses other words than my posts: "gray wolf" where I typed "wolf", and
 "person" where I typed "cyclist". The labels are fine, but the guard in piece 6 has to deal with that.
+
+## Piece 5: embeddings and ranking
+
+**What I built.** One command turns every photo's tags and every post into an embedding: 768 numbers that
+stand for the meaning of the text. A second command takes a post and lists the photos that are closest to
+it. The second one uses no AI, only maths on the stored numbers, so it is free and fast.
+
+**Choices I agreed to before any code was written.** A photo's embedding is made from its label and its
+caption, not only the caption, because a caption can leave out the exact animal. The subject I typed in for
+a post is not used for the ranking, so the guard can use it later as a separate check. And there is no web
+address for the rankings yet, because the app should not offer a photo that no guard has looked at.
+
+**How it did.** I only counted the 12 posts that are for tuning. 9 of them have a right photo in the
+library, and all 9 got a right photo in first place. That says little yet, because it is a small set and
+the 12 test posts are not scored until piece 8. I looked at one test post early, "Vulpes vulpes", because
+the brief asks for that proof. It got a red fox first. The two words "Vulpes vulpes" alone also put all six
+clear red fox photos in the first six places.
+
+**What I learned.** The score alone can't tell right from wrong. My post about red pandas has no right
+photo, and its closest one is a red fox with 0.692. My post about training a dog has a right photo in first
+place, with only 0.627. Any limit that refuses the first would refuse the second too. And the post about a
+dripping tap got a drip coffee bag. This is why the guard in piece 6 also has to compare the subject.
+
+**Where AI helped.** It wrote the job, the ranking and the tests, and found that the older Gemini embedding
+model does not say how many tokens it used, so its cost could not be logged. It also moved the waiting,
+budget and retry rules from piece 4 into shared files, so both jobs follow the same rules. The old tests
+for the tagging job still pass without changing what they expect.
+
+**Where AI was wrong.** Its first version called a run a problem if any photo had no tags. A photo that
+failed tagging would then have made every later run look broken, even though nothing was wrong with it. Now
+it is only a note. It also showed the cost as "$0.0000", because one embedding is so cheap. It now shows
+six decimals.

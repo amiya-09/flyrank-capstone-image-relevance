@@ -3,7 +3,7 @@ import { createServer, type IncomingHttpHeaders, type ServerResponse } from "nod
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, test } from "vitest";
 import { AiProviderError } from "../../src/lib/aiClient.js";
-import { createGeminiVision } from "../../src/lib/gemini.js";
+import { createGeminiEmbeddings, createGeminiVision } from "../../src/lib/gemini.js";
 
 const KEY = "secret-key";
 const request = {
@@ -29,7 +29,8 @@ async function fakeGoogle(answer: (res: ServerResponse) => void, timeoutMs?: num
     server.close();
   });
   const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  return { vision: createGeminiVision({ apiKey: KEY, model: "test-model", baseUrl, timeoutMs }), seen };
+  const options = { apiKey: KEY, model: "test-model", baseUrl, timeoutMs };
+  return { vision: createGeminiVision(options), embeddings: createGeminiEmbeddings(options), seen };
 }
 
 const reply = (body: unknown, status = 200) => (res: ServerResponse) => {
@@ -79,6 +80,51 @@ test.each([
 ])("says why there is no full answer: %s", async (_name, body, stoppedBecause) => {
   const { vision } = await fakeGoogle(reply(body));
   expect(await vision.describeImage(request)).toMatchObject({ stoppedBecause });
+});
+
+describe("embeddings", () => {
+  test("a photo's text is sent as a document, and the numbers come back with the tokens", async () => {
+    const { embeddings, seen } = await fakeGoogle(
+      reply({ embedding: { values: [0.1, -0.2] }, usageMetadata: { promptTokenCount: 11 } }),
+    );
+    const input = { role: "document", title: "red fox", text: "A fox in the snow" } as const;
+    expect(await embeddings.embed(input)).toEqual({
+      embedding: [0.1, -0.2],
+      usage: { inputTokens: 11, outputTokens: 0 },
+    });
+
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.url).toBe("/models/test-model:embedContent");
+    expect(seen[0]?.headers["x-goog-api-key"]).toBe(KEY);
+    expect(seen[0]?.body).toEqual({
+      content: { parts: [{ text: "title: red fox | text: A fox in the snow" }] },
+      outputDimensionality: 768,
+    });
+  });
+
+  test("a post is sent as a search", async () => {
+    const { embeddings, seen } = await fakeGoogle(reply({ embedding: { values: [1] } }));
+    await embeddings.embed({ role: "query", text: "How foxes hunt" });
+    expect(seen[0]?.body.content.parts).toEqual([{ text: "task: search result | query: How foxes hunt" }]);
+  });
+
+  test("a reply without numbers is passed on, so the check can refuse it and its tokens still count", async () => {
+    const { embeddings } = await fakeGoogle(reply({ usageMetadata: { promptTokenCount: 5 } }));
+    expect(await embeddings.embed({ role: "query", text: "x" })).toEqual({
+      embedding: undefined,
+      usage: { inputTokens: 5, outputTokens: 0 },
+    });
+  });
+
+  test("errors work the same way as for photos", async () => {
+    const { embeddings } = await fakeGoogle(reply({ error: { message: "the reason" } }, 503));
+    const error = await errorFrom(embeddings.embed({ role: "query", text: "x" }));
+    expect(error).toMatchObject({ message: "Gemini answered 503: the reason", isTemporary: true });
+  });
+
+  test("the model and the size are part of what decides if two embeddings can be compared", () => {
+    expect(createGeminiEmbeddings({ apiKey: KEY, model: "test-model" }).space).toBe("test-model/768/search");
+  });
 });
 
 describe("errors say whether trying again can help", () => {

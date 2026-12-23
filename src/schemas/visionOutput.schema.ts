@@ -18,7 +18,7 @@ export type ImageTags = z.infer<typeof visionOutputSchema>;
 /** The same rules as JSON Schema, sent along so the model knows what we expect. */
 export const visionAnswerJsonSchema = z.toJSONSchema(visionOutputSchema, { io: "input" });
 
-export type VisionOutputCheck = { ok: true; tags: ImageTags } | { ok: false; problem: string };
+export type VisionOutputCheck = { ok: true; value: ImageTags } | { ok: false; problem: string };
 
 export function checkVisionOutput(text: string): VisionOutputCheck {
   let json: unknown;
@@ -28,7 +28,7 @@ export function checkVisionOutput(text: string): VisionOutputCheck {
     return { ok: false, problem: "the answer is not valid JSON" };
   }
   const result = visionOutputSchema.safeParse(json);
-  if (result.success) return { ok: true, tags: result.data };
+  if (result.success) return { ok: true, value: result.data };
   const problems = result.error.issues.map(
     (issue) => `${issue.path.join(".") || "answer"}: ${issue.message}`,
   );

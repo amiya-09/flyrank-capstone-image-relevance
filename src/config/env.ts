@@ -21,6 +21,7 @@ export type Env = z.infer<typeof envSchema>;
 const aiEnvSchema = z.object({
   GEMINI_API_KEY: z.string({ error: "is missing" }).trim(),
   GEMINI_VISION_MODEL: z.string().trim().default("gemini-3.5-flash-lite"),
+  GEMINI_EMBEDDING_MODEL: z.string().trim().default("gemini-embedding-2"),
   /** The most one run of a background job may spend, counted at paid prices. */
   AI_BUDGET_USD: z.coerce.number(budgetRule).positive(budgetRule).default(0.1),
 });

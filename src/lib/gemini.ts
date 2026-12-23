@@ -2,7 +2,14 @@
 // It uses plain HTTP instead of Google's package, because that one can retry on its own, and then
 // some calls would be missing from the cost log.
 import { z } from "zod";
-import { AiProviderError, type ModelReply, type VisionModel } from "./aiClient.js";
+import {
+  AiProviderError,
+  type EmbeddingInput,
+  type EmbeddingModel,
+  type EmbeddingReply,
+  type ModelReply,
+  type VisionModel,
+} from "./aiClient.js";
 
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta";
 
@@ -10,6 +17,9 @@ const TEMPORARY_STATUSES = new Set([408, 429]);
 
 /** The limits per minute never ask for more than this. A longer wait is not worth sitting through. */
 const LONGEST_WAIT_MS = 60_000;
+
+/** The smallest size Google recommends. The full 3072 is not worth it for 50 photos. */
+const EMBEDDING_DIMENSIONS = 768;
 
 interface GeminiOptions {
   apiKey: string;
@@ -39,6 +49,11 @@ const replySchema = z.object({
     .optional(),
 });
 
+const embeddingReplySchema = z.object({
+  embedding: z.object({ values: z.unknown() }).optional(),
+  usageMetadata: z.object({ promptTokenCount: z.number().optional() }).optional(),
+});
+
 /** The details are a mix of different things. The two we read are which limit was hit, and the wait. */
 const errorSchema = z.object({
   error: z.object({
@@ -55,17 +70,12 @@ const errorSchema = z.object({
   }),
 });
 
-export function createGeminiVision({
-  apiKey,
-  model,
-  timeoutMs = 60_000,
-  baseUrl = GEMINI_URL,
-}: GeminiOptions): VisionModel {
+export function createGeminiVision(options: GeminiOptions): VisionModel {
   return {
-    name: model,
+    name: options.model,
 
     async describeImage({ instructions, image, answerSchema }) {
-      const body = JSON.stringify({
+      const reply = await post(options, "generateContent", {
         systemInstruction: { parts: [{ text: instructions }] },
         contents: [
           {
@@ -75,29 +85,74 @@ export function createGeminiVision({
         ],
         generationConfig: { responseMimeType: "application/json", responseJsonSchema: answerSchema },
       });
-
-      let status: number;
-      let text: string;
-      try {
-        const response = await fetch(`${baseUrl}/models/${encodeURIComponent(model)}:generateContent`, {
-          method: "POST",
-          // The key goes in a header, never in the address, so it cannot end up in a log of URLs.
-          headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
-          body,
-          signal: AbortSignal.timeout(timeoutMs),
-        });
-        status = response.status;
-        text = await response.text();
-      } catch (error) {
-        const isTimeout = error instanceof Error && error.name === "TimeoutError";
-        const problem = isTimeout ? `did not answer within ${timeoutMs} ms` : "could not be reached";
-        throw new AiProviderError(`Gemini ${problem}`, true, { cause: error });
-      }
-
-      if (status !== 200) throw toProviderError(status, text);
-      return toModelReply(text);
+      return toModelReply(reply);
     },
   };
+}
+
+/** Written for gemini-embedding-2. Older models want the role in another place. */
+export function createGeminiEmbeddings(options: GeminiOptions): EmbeddingModel {
+  return {
+    name: options.model,
+    // "search" stands for the format in toPrompt. Change it when that format changes.
+    space: `${options.model}/${EMBEDDING_DIMENSIONS}/search`,
+    dimensions: EMBEDDING_DIMENSIONS,
+
+    async embed(input) {
+      const reply = await post(options, "embedContent", {
+        content: { parts: [{ text: toPrompt(input) }] },
+        outputDimensionality: EMBEDDING_DIMENSIONS,
+      });
+      return toEmbeddingReply(reply);
+    },
+  };
+}
+
+/** The format Google gives for searching: https://ai.google.dev/gemini-api/docs/embeddings */
+function toPrompt(input: EmbeddingInput): string {
+  return input.role === "query"
+    ? `task: search result | query: ${input.text}`
+    : `title: ${input.title} | text: ${input.text}`;
+}
+
+/** Makes one call and returns the body of the reply. */
+async function post(
+  { apiKey, model, timeoutMs = 60_000, baseUrl = GEMINI_URL }: GeminiOptions,
+  method: "generateContent" | "embedContent",
+  body: unknown,
+): Promise<string> {
+  let status: number;
+  let text: string;
+  try {
+    const response = await fetch(`${baseUrl}/models/${encodeURIComponent(model)}:${method}`, {
+      method: "POST",
+      // The key goes in a header, never in the address, so it cannot end up in a log of URLs.
+      headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    status = response.status;
+    text = await response.text();
+  } catch (error) {
+    const isTimeout = error instanceof Error && error.name === "TimeoutError";
+    const problem = isTimeout ? `did not answer within ${timeoutMs} ms` : "could not be reached";
+    throw new AiProviderError(`Gemini ${problem}`, true, { cause: error });
+  }
+
+  if (status !== 200) throw toProviderError(status, text);
+  return text;
+}
+
+function toEmbeddingReply(body: string): EmbeddingReply {
+  const parsed = embeddingReplySchema.safeParse(parseJson(body));
+  if (!parsed.success) throw new AiProviderError("Gemini sent a reply we could not read", true);
+
+  const { embedding, usageMetadata } = parsed.data;
+  const reply: EmbeddingReply = { embedding: embedding?.values };
+  if (usageMetadata?.promptTokenCount !== undefined) {
+    reply.usage = { inputTokens: usageMetadata.promptTokenCount, outputTokens: 0 };
+  }
+  return reply;
 }
 
 function toModelReply(body: string): ModelReply {

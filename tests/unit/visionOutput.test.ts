@@ -16,12 +16,12 @@ function problemWith(answer: unknown): string {
 }
 
 test("accepts the example from the brief", () => {
-  expect(checkVisionOutput(JSON.stringify(fox))).toEqual({ ok: true, tags: fox });
+  expect(checkVisionOutput(JSON.stringify(fox))).toEqual({ ok: true, value: fox });
 });
 
 test("saves subjects the same way, however the model writes them", () => {
   const check = checkVisionOutput(JSON.stringify({ ...fox, subject: " Red Fox " }));
-  expect(check).toMatchObject({ ok: true, tags: { subject: "red fox" } });
+  expect(check).toMatchObject({ ok: true, value: { subject: "red fox" } });
 });
 
 describe("refuses", () => {

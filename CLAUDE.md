@@ -69,6 +69,8 @@ was wrong and what was changed.
 - `docker compose run --rm --build seed` (or `npm run db:seed`): loads the demo photos and posts
 - `npm run tag -- data/images/image-005.jpg`: tags one photo with the real AI. Needs `GEMINI_API_KEY`
 - `npm run tag:all` (or `docker compose run --rm --build tag`): tags every waiting photo. Needs the key
+- `npm run embed` (or `docker compose run --rm --build embed`): makes the missing or outdated embeddings. Needs the key
+- `npm run rank -- how-red-foxes-hunt-in-winter`: the closest photos for one post. No AI, no key
 - `npm run typecheck`, `npm run dev`, `npm run db:migrate`
 
 The Prisma client is generated into `generated/` and is not committed. Imports end in `.js`, because
