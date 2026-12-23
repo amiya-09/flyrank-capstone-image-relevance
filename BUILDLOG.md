@@ -168,3 +168,35 @@ for the tagging job still pass without changing what they expect.
 failed tagging would then have made every later run look broken, even though nothing was wrong with it. Now
 it is only a note. It also showed the cost as "$0.0000", because one embedding is so cheap. It now shows
 six decimals.
+
+## Piece 6: the mismatch guard
+
+**What I built.** The part that says no. It takes the 5 closest photos for a post and checks each one: does it
+show what the post is about, is it close enough, and was the AI sure? A photo has to pass all three. If none
+does, the answer is "no confident match" with a reason for every photo. The app now has a web address for this,
+and another one to force any photo through the guard. I forced a gray wolf onto my red fox post, and it was
+refused with "expected red fox, detected gray wolf".
+
+**Choices I agreed to before any code was written.** The guard looks at 5 photos, so a wolf in first place
+doesn't hide the fox in second. A more exact name counts, so "gray wolf" is fine for "wolf", but a plain "fox"
+is not enough for "red fox". And the list of other names, like corgi for dog, is written by hand.
+
+**Why the list is not made by the AI.** That was tempting, because the AI knows more names than I do. The
+assistant tried it on 14 photos before we decided. With one wording, the AI gave "dog" as another name for a
+coyote. That would put a coyote on my dog post. A name that is missing from my list refuses a good photo, and
+that is the safer mistake.
+
+**How it did.** On my 12 tuning posts, all 9 that have a right photo got a suggestion, and all 3 that have none
+got "no confident match". For 8 of the 9, the first suggestion is one I picked as right. The other is my post
+about teaching a dog to come. Its first suggestion is two dogs playing, which is a dog but not the right moment.
+The guard can't see that. I left it as it is, and piece 8 will measure it.
+
+**What I learned.** The forced wolf scored 0.636 on the fox post, above my limit of 0.60. A similarity limit
+alone would have let it through. The subject check is what stops it.
+
+**Where AI helped.** It wrote the guard, the word list and the tests, and it only used my tuning posts and the
+Vulpes vulpes example for the list, so the final score stays fair.
+
+**Where AI was wrong.** Its first version refused my only cyclist photo. The rule was made for the label
+"person", which is what that photo had in earlier runs. This time the vision model called it "woman riding
+bicycle". The rule now works for any label about a person, and looks at the label and the caption.

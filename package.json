@@ -29,6 +29,8 @@
     "embed": "tsx src/jobs/embeddingJob.ts",
     "prerank": "prisma generate",
     "rank": "tsx src/jobs/rankImages.ts",
+    "prematch": "prisma generate",
+    "match": "tsx src/jobs/matchPost.ts",
     "test:unit": "vitest run --project unit"
   },
   "dependencies": {

@@ -6,3 +6,5 @@ test: npm ci && docker compose up -d --wait db && npm test
 base_url: http://localhost:3000
 endpoints:
   - GET /health
+  - GET /posts/{postId}/images
+  - POST /posts/{postId}/images/{imageId}/check

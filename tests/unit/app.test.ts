@@ -6,13 +6,20 @@ import { HttpError } from "../../src/lib/httpError.js";
 import { createLogger } from "../../src/lib/logger.js";
 import { createErrorHandler } from "../../src/routes/errorHandler.js";
 import type { HealthReport } from "../../src/services/health.js";
+import type { SuggestionService } from "../../src/services/suggestions.js";
 
 const healthy: HealthReport = { status: "ok", checks: { app: "ok", database: "ok" } };
 const unhealthy: HealthReport = { status: "error", checks: { app: "ok", database: "down" } };
 const silent = createLogger({ level: "silent" });
 
+/** These tests never ask for photos. */
+const noSuggestions: SuggestionService = {
+  suggestFor: async () => ({ outcome: "unknown-post" }),
+  checkPhoto: async () => ({ outcome: "unknown-post" }),
+};
+
 function appWith(report: HealthReport) {
-  return createApp({ health: { check: async () => report }, logger: silent });
+  return createApp({ health: { check: async () => report }, suggestions: noSuggestions, logger: silent });
 }
 
 /** A tiny app whose only route fails with the given error. */

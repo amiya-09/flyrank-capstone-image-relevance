@@ -40,8 +40,10 @@ labelled examples, not guessed.
 | Confidence is over the threshold | "the model was not sure what this is" |
 
 It checks the top few images, not just the first. If a wolf ranks first and a fox second, the wolf is
-refused and the fox is still found. Other names for the same animal, such as "Vulpes vulpes", count
-as a match. The thresholds, the other names and how many images to check are settings in `config/`.
+refused and the fox is still found. A longer name counts ("gray wolf" for "wolf"), and so do other names
+for the same thing, such as "Vulpes vulpes", or a corgi for a dog. A less exact name does not: "fox" is
+refused for "red fox". The thresholds, the other names and how many images to check are settings in
+`config/`.
 
 ## Data model
 
@@ -57,7 +59,7 @@ JobRun ──1:n── AiCall   one row per AI call, linked to the image or post
 
 - **One row per image checked.** Every image the guard looks at gets a `MatchDecision` row with its
   rank and reason. Rows from the same check share a `checkId`. If nothing passes, a last `NO_MATCH`
-  row gives the overall reason.
+  row gives the overall reason. An image somebody picked by hand is a check of its own, without a rank.
 - **Decisions are history.** Each row keeps the score, confidence and thresholds it was made with, and
   is never updated. Asking again saves new rows only if the answer changed.
 - **The post's subject is typed in** by whoever adds the post. A post without one gets no suggestion.
@@ -77,8 +79,8 @@ JobRun ──1:n── AiCall   one row per AI call, linked to the image or post
 |---|---|
 | `GET /health` | Is the app up, and does the database answer? (works today) |
 | `POST /posts`, `GET /posts` | Add a post with its expected subject, list posts |
-| `GET /posts/:id/images` | The suggested image with its reason, or "no confident match" with reasons |
-| `POST /posts/:id/images/:imageId/check` | Run the guard on one chosen image, such as the wolf |
+| `GET /posts/:id/images` | The suggested images with their reasons, or "no confident match" with reasons (works today) |
+| `POST /posts/:id/images/:imageId/check` | Run the guard on one chosen image, such as the wolf (works today) |
 | `GET /decisions/:id` | Why an image was suggested or refused |
 | `POST /decisions/:id/review` | Approve or reject. Needs a logged-in reviewer |
 | `POST /auth/login` | Get a reviewer token |
@@ -102,6 +104,7 @@ The AI clients sit behind an interface, so changing Gemini for a local model doe
 |---|---|---|
 | How to save a check of several images | One row per image, sharing a `checkId` | A separate candidates table (reasons end up in two places), or one JSON column (hard to search and review) |
 | Who says what a post is about | The person adding it | AI reading the post: one more call, and a wrong guess weakens the guard's main check |
+| Who knows that a corgi is a dog | A list written by hand | AI listing other names: in a test it called a coyote a dog. A name missing from the list refuses a good photo, which is the safer mistake |
 | Where embeddings live | Plain number arrays in Postgres | pgvector, which 50 images do not need |
 
 ## What this is not

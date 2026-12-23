@@ -71,6 +71,8 @@ was wrong and what was changed.
 - `npm run tag:all` (or `docker compose run --rm --build tag`): tags every waiting photo. Needs the key
 - `npm run embed` (or `docker compose run --rm --build embed`): makes the missing or outdated embeddings. Needs the key
 - `npm run rank -- how-red-foxes-hunt-in-winter`: the closest photos for one post. No AI, no key
+- `npm run match -- how-red-foxes-hunt-in-winter`: what the guard says about the closest photos. Add
+  `image-029.jpg` to check only that photo. No AI, no key
 - `npm run typecheck`, `npm run dev`, `npm run db:migrate`
 
 The Prisma client is generated into `generated/` and is not committed. Imports end in `.js`, because
@@ -112,7 +114,8 @@ eval/            the answer key. Nothing in src/ may read it
 - Check the top few ranked images, not just the first. If a wolf ranks first and a fox second, the
   wolf is refused and the fox is still found.
 - Every decision has a reason a person can read, including suggestions.
-- Thresholds live in `config/`, not inside the guard.
+- Thresholds live in `config/`, not inside the guard. So do the names that mean the same thing
+  (`config/subjectNames.ts`), which are written by hand and never by the AI.
 
 **Data**
 - Schema changes are migrations. Never edit one that has been merged.
