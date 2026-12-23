@@ -3,7 +3,7 @@
 One pasted proof for each Definition of Done box in section 6 of the brief. A box is ticked only
 when its piece has been merged and the real output is pasted under it.
 
-**Ticked so far: 11 of 14.**
+**Ticked so far: 13 of 14.**
 
 ## AI processing
 
@@ -375,6 +375,65 @@ when its piece has been merged and the real output is pasted under it.
 
 ## Quality and documentation
 
-- [ ] Automated tests cover schema validation, mismatch rejection, and matching accuracy.
-- [ ] A small labeled evaluation dataset measures top-1 precision; the number is in the README.
+- [x] Automated tests cover schema validation, mismatch rejection, and matching accuracy.
+
+  From `npm test`, some of the tests for each of the three:
+
+  ```
+  Schema validation
+  ✓ tests/unit/visionOutput.test.ts > refuses > JSON that was cut off
+  ✓ tests/unit/visionOutput.test.ts > refuses > a confidence of 47, and names the field
+
+  Mismatch rejection
+  ✓ tests/unit/mismatchGuard.test.ts > a wolf is refused for a post about red foxes, however close and sure it is
+  ✓ tests/integration/suggestions.test.ts > POST /posts/:postId/images/:imageId/check > forcing a wolf onto the fox post is refused, and says why
+
+  Matching accuracy
+  ✓ tests/unit/accuracy.test.ts > the final score is not worse than it was: 25 right, 2 wrong, 9 rightly refused, none missed
+  ✓ tests/unit/accuracy.test.ts > the README shows the number that `npm run eval` prints
+  ✓ tests/unit/accuracy.test.ts > a post about red foxes never gets a photo of another animal
+
+   Test Files  32 passed (32)
+        Tests  369 passed (369)
+  ```
+
+  The accuracy test notices a worse guard. With the similarity limit at 0.65 instead of 0.60, on purpose:
+
+  ```
+  FAIL  tests/unit/accuracy.test.ts > the final score is not worse than it was: 25 right, 2 wrong, 9 rightly refused, none missed
+  FAIL  tests/unit/accuracy.test.ts > the README shows the number that `npm run eval` prints
+  ```
+
+- [x] A small labeled evaluation dataset measures top-1 precision; the number is in the README.
+
+  The dataset is `eval/answer-key.json`: 24 posts with the photos I say are right, 12 for tuning the limits and 12
+  for the final score. `npm run eval` needs no key and no database:
+
+  ```
+  12 posts that were kept back, in 3 saved AI runs
+  Limits: similarity 0.60, confidence 0.70
+
+  Top-1 precision: 93% (25 of 27 first suggestions were right)
+  Nothing fits: refused 9 of 9
+  A right photo exists, but none was suggested: 0 of 27
+  Without the guard: 69% (25 of 36 closest photos were right)
+
+  run    right  wrong  rightly refused  missed
+  run-1      9      0                3       0
+  run-2      8      1                3       0
+  run-3      8      1                3       0
+  all       25      2                9       0
+
+  run-2  why-wolves-howl  WRONG
+    got:    image-019.jpg (wolf)
+    wanted: image-042.jpg
+
+  run-3  why-wolves-howl  WRONG
+    got:    image-019.jpg (wolf)
+    wanted: image-042.jpg
+  ```
+
+  The same number is at the top of the [README](README.md), with how it was measured in
+  [How good is it?](README.md#how-good-is-it) A test fails if the two are different.
+
 - [ ] README with architecture explanation and diagram; submission-pack files from section 11 present.
