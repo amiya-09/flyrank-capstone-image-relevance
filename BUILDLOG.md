@@ -232,3 +232,38 @@ removing the lock that stops a double click from saving two reviews, to check th
 but after tagging the photos again they came third, because the AI describes photos a little differently each
 time. Its first error message for a missing note was also useless: "expected string, received undefined". Now it
 says that the note is required.
+
+## Piece 8: the score and the limits
+
+**What I built.** A command that says how good the answers are. It takes the 12 posts I kept back, sends them
+through the same ranking and guard as the app, and compares the first photo with my answer key. A second command
+tries many limits on the 12 tuning posts, to find out if my guesses of 0.60 and 0.70 were any good.
+
+**Choices I agreed to before any code was written.** A right answer is 1 point, a wrong photo is minus 2, and
+refusing when there was a right photo is 0. So refusing everything can't win. The rules for picking a limit were
+fixed before I saw a score. And the kept-back posts were scored only after the limits were decided, with no changes
+afterwards to make the number look better.
+
+**Why three runs.** The AI describes the same photo a little differently each time. With one run, I would have
+measured luck. So everything was tagged and embedded three times, and the answers are saved in the repo. That is
+also why anyone who runs the command gets my number.
+
+**How it did.** 93%: 25 of 27 first suggestions were right. All 9 times that nothing fitted, it said so, and it never
+missed a right photo. If every post just got its closest photo, it would be 69%. The first run alone scored 100%, so
+the three runs were worth it. I would have written a number in the README that is too good.
+
+**Both mistakes are my post "Why wolves howl".** It got a wolf that is not howling. It is the same weakness as the two
+dogs playing in piece 6: the guard knows what the animal is, but not what it is doing. I left it, because fixing it
+now would mean tuning on the posts I grade with.
+
+**What surprised me.** Both limits stayed where they were, but not because I guessed well. On my tuning posts, a
+similarity limit of 0.40 scores the same as 0.60, and every confidence limit from 0.50 to 0.95 scores the same too.
+The subject check does almost all the work. The one thing I did learn about the 0.60 is that it can't go much
+higher: from 0.63 on, right photos get lost.
+
+**Where AI helped.** It wrote the scoring, the tuning and the tests, and it broke the guard on purpose to check that
+the new accuracy test notices.
+
+**Where AI was wrong.** It told me that my dog training post would probably be a miss again. It was right in two of
+the three runs. Its first text for the README also said that a stricter limit loses 5 right answers. It is 4, and
+checking the table again showed it.
