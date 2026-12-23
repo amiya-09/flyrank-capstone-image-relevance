@@ -250,7 +250,8 @@ also why anyone who runs the command gets my number.
 
 **How it did.** 93%: 25 of 27 first suggestions were right. All 9 times that nothing fitted, it said so, and it never
 missed a right photo. If every post just got its closest photo, it would be 69%. The first run alone scored 100%, so
-the three runs were worth it. I would have written a number in the README that is too good.
+the three runs were worth it. I would have written a number in the README that is too good. One of the 12 posts was
+not fully kept back: I had already looked at "Vulpes vulpes" in piece 5. Without it, it is 22 of 24, or 92%.
 
 **Both mistakes are my post "Why wolves howl".** It got a wolf that is not howling. It is the same weakness as the two
 dogs playing in piece 6: the guard knows what the animal is, but not what it is doing. I left it, because fixing it

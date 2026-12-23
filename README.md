@@ -294,6 +294,8 @@ all       25      2                9       0
   That is also why you get the same number as I do.
 - **It is a small test.** The 27 are 9 posts in 3 runs, not 27 different posts. One post that changes its answer
   in every run moves the score by 11 points.
+- **One of the 12 was not fully kept back.** I looked at "Vulpes vulpes: a species profile" earlier, because the brief
+  asks for that example, and the list of names has it. Without that post it is 22 of 24, which is 92%.
 
 **How the limits were chosen.** `npm run eval:tune` tries 510 pairs of limits on the 12 *other* posts, the ones for
 tuning. A right answer is 1 point, refusing when there is a right photo is 0, and a wrong photo is -2, because a
