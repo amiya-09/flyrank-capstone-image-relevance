@@ -35,7 +35,7 @@ interface TaggingBatchDependencies extends RunLimits {
   vision: VisionModel;
   price: ModelPrice;
   images: ImageRepository;
-  aiCalls: AiCallRepository;
+  aiCalls: Pick<AiCallRepository, "record">;
   jobRuns: JobRunRepository;
   readImage: (imagePath: string) => Promise<Buffer>;
   confidenceThreshold: number;

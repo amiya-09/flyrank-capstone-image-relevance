@@ -36,7 +36,7 @@ interface TaggingDependencies {
   vision: VisionModel;
   price: ModelPrice;
   images: Pick<ImageRepository, "claimForTagging" | "saveTags" | "markFailed" | "release">;
-  aiCalls: AiCallRepository;
+  aiCalls: Pick<AiCallRepository, "record">;
   readImage: (imagePath: string) => Promise<Buffer>;
   confidenceThreshold: number;
   /** How many answers may break the rules before the image is marked FAILED. */

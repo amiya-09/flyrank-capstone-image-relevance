@@ -1,10 +1,9 @@
 // The photos for a post. Both routes only compare stored data, so they never call an AI.
 import { Router } from "express";
-import { z } from "zod";
 import { HttpError } from "../lib/httpError.js";
 import type { CheckedPhoto, PickedPhotoResult, SuggestionResult, SuggestionService } from "../services/suggestions.js";
-
-const idSchema = z.uuid();
+import { reviewToJson } from "./decisions.js";
+import { readId } from "./readInput.js";
 
 type Problem = Exclude<SuggestionResult | PickedPhotoResult, { outcome: "checked" }>;
 
@@ -45,13 +44,8 @@ export function postImageRoutes(suggestions: SuggestionService): Router {
   return router;
 }
 
-function readId(value: string, what: "post" | "image"): string {
-  const id = idSchema.safeParse(value);
-  if (id.success) return id.data;
-  throw new HttpError(400, "INVALID_ID", `The ${what} id is not valid. It should be a UUID`);
-}
-
-function toJson({ decisionId, status, reason, rank, imageId, imagePath, subject, similarity, confidence }: CheckedPhoto) {
+function toJson(photo: CheckedPhoto) {
+  const { decisionId, status, reason, rank, imageId, imagePath, subject, similarity, confidence, review } = photo;
   return {
     decisionId,
     status,
@@ -62,6 +56,7 @@ function toJson({ decisionId, status, reason, rank, imageId, imagePath, subject,
     subject,
     similarity,
     confidence,
+    ...(review && { review: reviewToJson(review) }),
   };
 }
 

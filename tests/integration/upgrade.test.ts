@@ -1,4 +1,5 @@
-// Runs the piece 1 migration on a database that already holds data, to prove nothing is lost.
+// Runs the piece 1 migration, and every one after it, on a database that already holds data, to prove
+// nothing is lost.
 // It uses its own scratch database, because the shared test database is already up to date.
 import { execFileSync } from "node:child_process";
 import { readdirSync } from "node:fs";
@@ -24,6 +25,10 @@ function runSql(args: string[], input?: string) {
   });
 }
 
+const allMigrations = readdirSync("prisma/migrations")
+  .filter((name) => /^\d+_/.test(name))
+  .sort();
+
 const applyMigration = (name: string) => runSql(["--file", `prisma/migrations/${name}/migration.sql`]);
 
 const addImageSql = (id: string, path: string) =>
@@ -34,10 +39,7 @@ beforeAll(async () => {
   await admin.prisma.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${SCRATCH_NAME}" WITH (FORCE)`);
   await admin.prisma.$executeRawUnsafe(`CREATE DATABASE "${SCRATCH_NAME}"`);
 
-  const older = readdirSync("prisma/migrations")
-    .filter((name) => /^\d+_/.test(name) && name < MIGRATION)
-    .sort();
-  for (const name of older) applyMigration(name);
+  for (const name of allMigrations.filter((name) => name < MIGRATION)) applyMigration(name);
 
   // The image and its tags have different ids on purpose. That is the case the migration must fix.
   runSql(
@@ -63,6 +65,7 @@ beforeAll(async () => {
   runSql(["--stdin"], `DELETE FROM "Image" WHERE "id" = 'copy'`);
 
   applyMigration(MIGRATION);
+  for (const name of allMigrations.filter((name) => name > MIGRATION)) applyMigration(name);
 }, 60_000);
 
 afterAll(async () => {
@@ -95,7 +98,10 @@ test("old decisions keep their image, score, reason and review", async () => {
     confidenceThreshold: null,
     image: { imagePath: "images/fox-1.jpg" },
   });
-  expect(decision.reviewActions).toHaveLength(1);
+  // There was no login yet, so nobody knows who this was.
+  expect(decision.reviewActions).toMatchObject([
+    { id: "review-1", reviewStatus: "APPROVED", reviewedBy: null, reviewerId: null },
+  ]);
 });
 
 test("an old 'no match' decision still has no image and no rank", async () => {

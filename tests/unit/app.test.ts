@@ -1,25 +1,21 @@
 import express from "express";
 import request from "supertest";
 import { describe, expect, test } from "vitest";
-import { createApp } from "../../src/app.js";
+import { type AppDependencies, createApp } from "../../src/app.js";
 import { HttpError } from "../../src/lib/httpError.js";
 import { createLogger } from "../../src/lib/logger.js";
 import { createErrorHandler } from "../../src/routes/errorHandler.js";
 import type { HealthReport } from "../../src/services/health.js";
-import type { SuggestionService } from "../../src/services/suggestions.js";
 
 const healthy: HealthReport = { status: "ok", checks: { app: "ok", database: "ok" } };
 const unhealthy: HealthReport = { status: "error", checks: { app: "ok", database: "down" } };
 const silent = createLogger({ level: "silent" });
 
-/** These tests never ask for photos. */
-const noSuggestions: SuggestionService = {
-  suggestFor: async () => ({ outcome: "unknown-post" }),
-  checkPhoto: async () => ({ outcome: "unknown-post" }),
-};
+/** These tests only ask for the app's health, so the other parts are never used. */
+const unused = {} as Omit<AppDependencies, "health" | "logger">;
 
 function appWith(report: HealthReport) {
-  return createApp({ health: { check: async () => report }, suggestions: noSuggestions, logger: silent });
+  return createApp({ ...unused, health: { check: async () => report }, logger: silent });
 }
 
 /** A tiny app whose only route fails with the given error. */

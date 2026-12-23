@@ -27,7 +27,7 @@ interface Question<Reply, Value> {
   /** What the cost log says about every call. */
   log: Pick<NewAiCall, "kind" | "model" | "imageId" | "postId">;
   price: ModelPrice;
-  aiCalls: AiCallRepository;
+  aiCalls: Pick<AiCallRepository, "record">;
   /** How many answers may break the rules before we give up. */
   maxAttempts: number;
   /** Without this, a busy provider is reported at once. */

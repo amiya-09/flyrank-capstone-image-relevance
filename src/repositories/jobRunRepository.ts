@@ -4,7 +4,21 @@ import type { JobKind, JobStatus, PrismaClient } from "../../generated/prisma/cl
 /** A run that is still working makes an AI call far more often than this. */
 const ABANDONED_AFTER_MS = 15 * 60 * 1000;
 
+export interface JobRunSummary {
+  id: string;
+  kind: JobKind;
+  status: JobStatus;
+  /** The progress: `succeeded` and `failed` go up to `total` while it runs. */
+  total: number;
+  succeeded: number;
+  failed: number;
+  stopReason: string | null;
+  startedAt: Date;
+  finishedAt: Date | null;
+}
+
 export interface JobRunRepository {
+  findNewest(limit: number): Promise<JobRunSummary[]>;
   /** Returns the id of the new run. */
   start(kind: JobKind, total: number): Promise<string>;
   /** Like start, but returns undefined when another run of the same kind is still working. */
@@ -17,6 +31,8 @@ export interface JobRunRepository {
 
 export function createJobRunRepository(prisma: PrismaClient): JobRunRepository {
   return {
+    findNewest: (limit) => prisma.jobRun.findMany({ orderBy: { startedAt: "desc" }, take: limit }),
+
     async start(kind, total) {
       const { id } = await prisma.jobRun.create({ data: { kind, total } });
       return id;

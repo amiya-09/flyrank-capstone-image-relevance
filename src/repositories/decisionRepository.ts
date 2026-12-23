@@ -22,7 +22,15 @@ export interface SavedDecision extends Omit<NewDecision, "similarityThreshold" |
   confidenceThreshold: number | null;
 }
 
+/** A decision with what is needed to understand it. */
+export interface DecisionDetails extends Omit<SavedDecision, "imageId"> {
+  post: { id: string; title: string; expectedSubject: string | null };
+  /** Empty on a NO_MATCH decision. The label is what the AI says now, so it can be newer than the decision. */
+  image: { id: string; imagePath: string; subject: string | null; caption: string | null } | null;
+}
+
 export interface DecisionRepository {
+  find(id: string): Promise<DecisionDetails | undefined>;
   /**
    * Saves all rows of one check of the closest photos, or none. If the last such check of this post had
    * exactly the same result, nothing is added and the rows of that check are returned.
@@ -75,6 +83,25 @@ export function createDecisionRepository(prisma: PrismaClient): DecisionReposito
   }
 
   return {
+    async find(id) {
+      const found = await prisma.matchDecision.findUnique({
+        where: { id },
+        select: {
+          ...columns,
+          post: { select: { id: true, title: true, expectedSubject: true } },
+          image: {
+            select: { id: true, imagePath: true, metadata: { select: { subject: true, caption: true } } },
+          },
+        },
+      });
+      if (!found) return undefined;
+      const { image, imageId: _, ...decision } = found;
+      if (!image) return { ...decision, image: null };
+      const { metadata, ...photo } = image;
+      const label = { subject: metadata?.subject ?? null, caption: metadata?.caption ?? null };
+      return { ...decision, image: { ...photo, ...label } };
+    },
+
     saveCheck: (postId, rows) => saveIfChanged(postId, undefined, rows),
 
     async savePickedPhoto(postId, row) {

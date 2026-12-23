@@ -1,10 +1,8 @@
 import request from "supertest";
 import { afterAll, expect, test } from "vitest";
-import { createApp } from "../../src/app.js";
-import { connectSuggestions } from "../../src/connectSuggestions.js";
+import { connectApp } from "../../src/connectApp.js";
 import { createLogger } from "../../src/lib/logger.js";
 import { createDatabase, type Database } from "../../src/repositories/database.js";
-import { createHealthService } from "../../src/services/health.js";
 import { testDatabaseUrl } from "./testDatabase.js";
 
 const opened: Database[] = [];
@@ -12,11 +10,7 @@ const opened: Database[] = [];
 function appOn(databaseUrl: string) {
   const database = createDatabase(databaseUrl);
   opened.push(database);
-  return createApp({
-    health: createHealthService({ pingDatabase: database.ping }),
-    suggestions: connectSuggestions(database),
-    logger: createLogger({ level: "silent" }),
-  });
+  return connectApp({ database, logger: createLogger({ level: "silent" }) });
 }
 
 afterAll(() => Promise.all(opened.map((database) => database.close())));

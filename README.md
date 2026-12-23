@@ -6,9 +6,8 @@ If nothing fits, it says "no confident match" and explains why.
 
 FlyRank backend capstone by Amiya Singh.
 
-> **Status: it suggests photos for a post, and refuses the wrong ones with a reason.** Approving or
-> rejecting a suggestion, and the final score on the posts I kept back, come next. The parts marked
-> *planned* below do not exist yet.
+> **Status: it suggests photos for a post, refuses the wrong ones with a reason, and lets a person approve
+> or reject a suggestion.** The final score on the posts I kept back comes next.
 
 ## Run it
 
@@ -197,6 +196,68 @@ No confident match: none of the 5 closest photos passed (5 not showing red panda
 - **"Not ready" is not "no match".** A post without an up-to-date embedding gets a 409 that says which job to
   run. An unknown id gets a 404, and an id that is not a UUID a 400.
 
+## Approve or reject a suggestion
+
+The guard only knows that a photo shows a dog. A person has to say if it is the right moment. Anyone can look
+up why a photo was suggested or refused, but a review needs a login.
+
+**Add yourself as a reviewer.** This shows a random password once. There is no public sign-up:
+
+```sh
+docker compose run --rm --build reviewer amiya
+# or: npm run reviewer -- amiya
+```
+
+If you lose the password, run it again. That makes a new one and ends the logins made with the old one.
+
+**Log in.** The answer has a token that works for 8 hours:
+
+```sh
+curl -X POST http://localhost:3000/auth/login \
+  -H "Content-Type: application/json" -d '{"name":"amiya","password":"<password>"}'
+```
+
+**Review.** Every photo in the answer of `GET /posts/:id/images` has a `decisionId`. A rejection needs a note, an
+approval does not:
+
+```sh
+curl -X POST http://localhost:3000/decisions/<decision id>/review \
+  -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+  -d '{"verdict":"REJECTED","note":"Two dogs playing, nobody is calling them"}'
+```
+
+The photo then moves to `refused` for that post:
+
+```
+"4 of the 5 closest photos passed every check. A reviewer rejected 1 more"
+
+image-001.jpg  Rejected by amiya: Two dogs playing, nobody is calling them
+```
+
+`GET /decisions/<decision id>` shows what the guard decided, the numbers it used, and every review.
+
+| What you do | What you get |
+|---|---|
+| Approve a photo that the guard refused, such as the wolf | 409 with the guard's reason. A person cannot push a photo past the guard. If a good photo is refused, the fix is the list in `src/config/subjectNames.ts` |
+| Change your mind | Review it again. The newest review counts, and the old one stays in the history |
+| Send the same review twice | It is saved once. The first time is a 201, after that a 200 |
+| Send no token, or one that has run out | 401 |
+| Put a name in the review yourself | 400. The name always comes from the token |
+| Give 5 wrong passwords in a row | 429. That name has to wait 15 minutes |
+
+The database keeps only hashes of the passwords and tokens, so there is no secret to put in `.env` for this.
+
+### The lists
+
+| Address | What it shows |
+|---|---|
+| `GET /posts` | The posts and their ids |
+| `GET /jobs` | Every run of a background job, with its progress |
+| `GET /costs` | What the AI calls cost: the total, the total for each model, and the newest calls |
+
+Each shows the newest 50. Add `?limit=200` for more, which is the most you can get. With a login you can also add a
+post: `POST /posts` with a `title`, `content` and `expectedSubject`. It gets photos after the next `embed` run.
+
 ## Work on it
 
 ```sh
@@ -224,7 +285,7 @@ GET /posts/:id/images                                                     works
         --> mismatch guard: subject + similarity + confidence             works
             --> suggested images, each with the reason                    works
             --> or "no confident match", with the reasons                 works
-                --> a person approves or rejects it                       planned
+                --> a person approves or rejects it                       works
 
 GET /health --> is the app up, and does the database answer?              works
 ```
@@ -271,7 +332,10 @@ the photos. Thank you to every photographer named in [data/images.json](data/ima
 
 ## Limitations
 
-- No review features yet. See the status note above.
+- Every reviewer can do the same things, and can change what another one decided. The history shows who did what.
+- Rejecting a photo does not bring in the sixth closest one. The guard still looks at the same 5.
+- The count of wrong passwords is kept in memory, so restarting the app starts it again. Someone could also use it
+  to lock a reviewer out for 15 minutes on purpose.
 - The list of other names is written by hand. If a name is missing, a good photo is refused. That is the safer
   mistake, but a post about a new subject may need a new line in the list.
 - The guard only compares the subject, not what is happening. The post about teaching a dog to come gets a
@@ -292,7 +356,7 @@ the photos. Thank you to every photographer named in [data/images.json](data/ima
 
 ## Other files
 
-[docs/DESIGN.md](docs/DESIGN.md) is the one-page design: the tables, the matching rules and the planned
+[docs/DESIGN.md](docs/DESIGN.md) is the one-page design: the tables, the matching rules and the
 API. [EVIDENCE.md](EVIDENCE.md) has the proof for each requirement, [BUILDLOG.md](BUILDLOG.md) is the
 honest build story, and [capstone.yaml](capstone.yaml) is read by the evaluator.
 

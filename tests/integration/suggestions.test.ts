@@ -1,58 +1,16 @@
-// From an HTTP request to the rows in a real Postgres, with the real guard, word lists and limits. The
-// embeddings are small and made by hand, so it is easy to see how close each photo is.
+// From an HTTP request to the rows in a real Postgres, with the real guard, word lists and limits.
 import request from "supertest";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
-import { createApp } from "../../src/app.js";
-import { connectSuggestions } from "../../src/connectSuggestions.js";
+import { connectApp } from "../../src/connectApp.js";
 import { createLogger } from "../../src/lib/logger.js";
 import { createDatabase } from "../../src/repositories/database.js";
-import { fingerprint, photoInput, postInput } from "../../src/services/embeddingText.js";
+import { NOBODY, photoLibrary, POST_ID } from "./photoLibrary.js";
 import { testDatabaseUrl } from "./testDatabase.js";
 
 const database = createDatabase(testDatabaseUrl);
 const { prisma } = database;
-const app = createApp({
-  health: { check: async () => ({ status: "ok", checks: { app: "ok", database: "ok" } }) },
-  suggestions: connectSuggestions(database),
-  logger: createLogger({ level: "silent" }),
-});
-
-const MODEL = "fake-model/2";
-const POST_ID = "3f0c4b43-55c9-4f6e-9d3a-0b8a4a1f0001";
-const NOBODY = "3f0c4b43-55c9-4f6e-9d3a-0b8a4a1f9999";
-
-/** An embedding with exactly this similarity to the post, which points along [1, 0]. */
-const at = (similarity: number) => [similarity, Math.sqrt(1 - similarity ** 2)];
-
-async function addPost(expectedSubject: string | null = "red fox") {
-  const text = { title: "The behavior of red foxes", content: "They listen for mice." };
-  const sourceHash = fingerprint(postInput(text));
-  await prisma.post.create({
-    data: {
-      id: POST_ID,
-      ...text,
-      expectedSubject,
-      postVector: { create: { embedding: [1, 0], model: MODEL, sourceHash } },
-    },
-  });
-}
-
-async function addPhoto(name: string, subject: string, similarity: number, confidence = 0.95) {
-  const caption = `A ${subject}`;
-  const image = await prisma.image.create({
-    data: {
-      imagePath: `${name}.jpg`,
-      taggingStatus: "COMPLETED",
-      metadata: {
-        create: { subject, category: "animal", attributes: [], caption, confidence, isFlagged: confidence < 0.7 },
-      },
-      imageVector: {
-        create: { embedding: at(similarity), model: MODEL, sourceHash: fingerprint(photoInput({ subject, caption })) },
-      },
-    },
-  });
-  return image.id;
-}
+const app = connectApp({ database, logger: createLogger({ level: "silent" }) });
+const { addPost, addPhoto } = photoLibrary(prisma);
 
 const ask = (postId = POST_ID) => request(app).get(`/posts/${postId}/images`);
 const force = (imageId: string, postId = POST_ID) => request(app).post(`/posts/${postId}/images/${imageId}/check`);

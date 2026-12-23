@@ -73,6 +73,7 @@ was wrong and what was changed.
 - `npm run rank -- how-red-foxes-hunt-in-winter`: the closest photos for one post. No AI, no key
 - `npm run match -- how-red-foxes-hunt-in-winter`: what the guard says about the closest photos. Add
   `image-029.jpg` to check only that photo. No AI, no key
+- `npm run reviewer -- amiya`: adds a reviewer, or gives them a new password. Shows it once
 - `npm run typecheck`, `npm run dev`, `npm run db:migrate`
 
 The Prisma client is generated into `generated/` and is not committed. Imports end in `.js`, because
@@ -127,6 +128,8 @@ eval/            the answer key. Nothing in src/ may read it
 
 **API and secrets**
 - Bad input gets a clean 4xx in JSON, never a 500.
+- Only a photo that the guard suggested can be reviewed. A rejected photo is not suggested for that post again.
+- The eval scores the guard, so it must not let saved reviews change the answers.
 - Review actions need a logged-in reviewer. The reviewer comes from the token, not the body.
 - Secrets live in `.env` only. Never commit or log them. New variables go in `.env.example` too.
 
