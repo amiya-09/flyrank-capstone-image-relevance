@@ -3,7 +3,7 @@
 One pasted proof for each Definition of Done box in section 6 of the brief. A box is ticked only
 when its piece has been merged and the real output is pasted under it.
 
-**Ticked so far: 4 of 14.**
+**Ticked so far: 6 of 14.**
 
 ## AI processing
 
@@ -119,12 +119,64 @@ when its piece has been merged and the real output is pasted under it.
   ✓ tests/integration/taggingBatch.test.ts > the budget > stops the run before the next call, and the next run continues
   ```
 
-- [ ] Vision and embedding costs are tracked per call.
+- [x] Vision and embedding costs are tracked per call.
+
+  Every call is one row in the `AiCall` table, with its tokens and what it would cost at paid prices. These are
+  all the calls for photo 042 and for one post. Gemini was busy on the first try, and that call has a row too:
+
+  ```
+     kind    |                  what                  | attempt |  status   | input | output |    cost
+  -----------+----------------------------------------+---------+-----------+-------+--------+------------
+   VISION    | image-042.jpg                          |       1 | ERROR     |       |        | 0.00000000
+   VISION    | image-042.jpg                          |       2 | SUCCEEDED |  1344 |     92 | 0.00063320
+   EMBEDDING | image-042.jpg                          |       1 | SUCCEEDED |    21 |      0 | 0.00000420
+   EMBEDDING | post: Vulpes vulpes: a species profile |       1 | SUCCEEDED |   119 |      0 | 0.00002380
+  ```
+
+  All successful calls in that database. There are 83 embeddings for 74 texts, because 9 were made again on
+  purpose to test stopping and continuing:
+
+  ```
+     kind    |         model         | calls | input | output |    cost
+  -----------+-----------------------+-------+-------+--------+------------
+   VISION    | gemini-3.5-flash-lite |    50 | 66527 |   4812 | 0.03198810
+   EMBEDDING | gemini-embedding-2    |    83 |  4105 |      0 | 0.00082100
+  ```
+
+  From `npm test`:
+
+  ```
+  ✓ tests/integration/embeddingBatch.test.ts > a normal run > every call has a cost row, linked to its photo or post and to the run
+  ✓ tests/integration/embeddingBatch.test.ts > when something goes wrong > a broken embedding is never saved: it asks again, and logs both calls
+  ✓ tests/integration/taggingBatch.test.ts > when the AI provider is busy > waits longer each time, then carries on, and logs every try
+  ✓ tests/unit/cost.test.ts > a model without a price is refused, so it cannot look free
+  ```
 
 ## Matching system
 
 - [ ] Image and post embeddings are stored; posts return ranked image suggestions.
-- [ ] Semantic matching works for equivalent concepts: "red fox" matches "Vulpes vulpes".
+- [x] Semantic matching works for equivalent concepts: "red fox" matches "Vulpes vulpes".
+
+  The post "Vulpes vulpes: a species profile" never says "fox". `npm run rank -- vulpes-vulpes-species-profile`:
+
+  ```
+  Vulpes vulpes: a species profile
+  1  image-005.jpg  red fox     0.739
+  2  image-048.jpg  red fox     0.713
+  3  image-045.jpg  arctic fox  0.709
+  4  image-016.jpg  red fox     0.705
+  5  image-009.jpg  red fox     0.697
+
+  48 photos ranked.
+  2 left out: the AI was not sure what they show.
+  ```
+
+  That post also describes the animal, so I tried the two words "Vulpes vulpes" alone, in a one-time check. The
+  library has six red fox photos that are not flagged, and they took the first six places:
+
+  ```
+  red fox 0.775, red fox 0.772, red fox 0.764, red fox 0.764, red fox 0.749, red fox 0.738, arctic fox 0.715
+  ```
 
 ## Safety layer
 
