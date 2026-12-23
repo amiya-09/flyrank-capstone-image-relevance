@@ -72,7 +72,7 @@ was wrong and what was changed.
 - `npm run tag -- data/images/image-005.jpg`: tags one photo with the real AI. Needs `GEMINI_API_KEY`
 - `npm run tag:all` (or `docker compose run --rm --build tag`): tags every waiting photo. Needs the key
 - `npm run embed` (or `docker compose run --rm --build embed`): makes the missing or outdated embeddings. Needs the key
-- `npm run rank -- how-red-foxes-hunt-in-winter`: the closest photos for one post. No AI, no key
+- `npm run rank -- how-red-foxes-hunt-in-winter`: the closest photos for one post. Add `--all` for every photo. No AI, no key
 - `npm run match -- how-red-foxes-hunt-in-winter`: what the guard says about the closest photos. Add
   `image-029.jpg` to check only that photo. No AI, no key
 - `npm run eval`: the final score on the 12 "test" posts, from saved AI answers. No AI, no key, no database.
@@ -81,6 +81,7 @@ was wrong and what was changed.
 - `npm run eval:record -- run-1`: saves the AI answers in the database for the eval. The name `demo` saves them for
   `seed-demo` instead, in `data/saved-answers.json`
 - `npm run reviewer -- amiya`: adds a reviewer, or gives them a new password. Shows it once
+- `. ./demo.sh`: the short commands for the live demo. The script is `DEMO.md`
 - `npm run typecheck`, `npm run dev`, `npm run db:migrate`
 
 The Prisma client is generated into `generated/` and is not committed. Imports end in `.js`, because

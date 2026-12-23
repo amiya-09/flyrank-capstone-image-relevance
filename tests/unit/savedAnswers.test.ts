@@ -28,6 +28,17 @@ test("a file with an answer that breaks the rules is refused, and the problem is
   await expect(loadSavedAnswers(file)).rejects.toBeInstanceOf(InvalidSavedAnswersError);
 });
 
+test("every photo and post that DEMO.md uses is in the demo data", async () => {
+  const { images, posts } = await loadDataset("data");
+  const demo = await readFile("DEMO.md", "utf8");
+  const photosUsed = demo.match(/image-\d+\.jpg/g) ?? [];
+  const postsUsed = [...demo.matchAll(/(?:demo rank|demo match|review) ([a-z]+(?:-[a-z]+)+)/g)].map(([, slug]) => slug);
+  expect(photosUsed.length).toBeGreaterThan(0);
+  expect(postsUsed.length).toBeGreaterThan(0);
+  expect(images.map(({ file }) => file)).toEqual(expect.arrayContaining(photosUsed));
+  expect(posts.map(({ slug }) => slug)).toEqual(expect.arrayContaining(postsUsed));
+});
+
 test("every id in the README and capstone.yaml is a real photo or post", async () => {
   const { images, posts } = await loadDataset("data");
   const known = new Set([...images, ...posts].map(({ id }) => id));

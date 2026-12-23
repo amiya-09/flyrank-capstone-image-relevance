@@ -48,6 +48,12 @@ test("the README shows the number that `npm run eval` prints", async () => {
   expect(new Set(shown)).toEqual(new Set([precisionLine(scoreOf(await answers("test")))]));
 });
 
+test("the score I say out loud in DEMO.md is the real one", async () => {
+  const { right, wrong } = scoreOf(await answers("test"));
+  const said = `${Math.round((100 * right) / (right + wrong))}%: ${right} of ${right + wrong} first suggestions were right`;
+  expect((await readFile("DEMO.md", "utf8")).replace(/\n> /g, " ")).toContain(said);
+});
+
 test("a post about red foxes never gets a photo of another animal", async () => {
   const slugs = ["how-red-foxes-hunt-in-winter", "foxes-in-the-city", "vulpes-vulpes-species-profile"];
   const foxPosts = [...(await answers("tune")), ...(await answers("test"))].filter(({ post }) => slugs.includes(post));
