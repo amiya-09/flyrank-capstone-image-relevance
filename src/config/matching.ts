@@ -10,7 +10,7 @@ export const RANKED_PHOTOS_SHOWN = 5;
 export const PHOTOS_CHECKED = 5;
 
 /**
- * A photo that is less similar to the post than this is refused. It is a starting point, just under the
- * right photos with the lowest scores among the "tune" posts. Piece 8 tunes it.
+ * A photo that is less similar to the post than this is refused. `npm run eval:tune` tried 0.40 to 0.90 on
+ * the tuning posts. Everything up to 0.62 gives the best score, and from 0.63 on right photos get lost.
  */
 export const SIMILARITY_THRESHOLD = 0.6;

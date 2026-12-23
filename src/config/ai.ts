@@ -3,7 +3,8 @@ import type { ModelPrice } from "../lib/costTracker.js";
 
 /**
  * An image the model is less sure about than this is flagged, and never suggested.
- * This is a starting point. Piece 8 tunes it on the labelled posts.
+ * `npm run eval:tune` tried 0.50 to 0.95 on the tuning posts, and every limit gave the same score. So the
+ * labelled posts give no reason to move it, but they do not prove it either.
  */
 export const CONFIDENCE_THRESHOLD = 0.7;
 
