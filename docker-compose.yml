@@ -66,6 +66,21 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # The same, plus the AI answers from an earlier run, so that everything can be tried without a key:
+  #   docker compose run --rm --build seed-demo
+  seed-demo:
+    build:
+      context: .
+      target: app
+    command: ["node", "dist/src/jobs/seed.js", "--with-saved-answers"]
+    profiles: ["seed-demo"]
+    environment:
+      DATABASE_URL: postgresql://app:app@db:5432/image_relevance
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
   # Tags every waiting photo with the real AI. Not part of `up`: put GEMINI_API_KEY in .env, then run
   #   docker compose run --rm --build tag
   tag:

@@ -5,7 +5,8 @@ import { loadAnswerKey } from "../../eval/answerKey.js";
 import { loadDataset } from "../../src/services/dataset.js";
 
 const key = await loadAnswerKey();
-const { imageFiles, posts } = await loadDataset("data");
+const { images, posts } = await loadDataset("data");
+const imageFiles = images.map(({ file }) => file);
 
 describe("the answer key", () => {
   test("answers every post exactly once", () => {

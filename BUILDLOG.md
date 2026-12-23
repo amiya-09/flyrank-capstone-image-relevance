@@ -268,3 +268,33 @@ the new accuracy test notices.
 **Where AI was wrong.** It told me that my dog training post would probably be a miss again. It was right in two of
 the three runs. Its first text for the README also said that a stricter limit loses 5 right answers. It is 4, and
 checking the table again showed it.
+
+## Piece 9: the submission pack
+
+**What I built.** Everything a stranger needs to run and check my project. There is a second seed command that also
+loads what the AI said in an earlier run, so the demo works without a key and without waiting. The README has one
+command for each of the six checks in the brief, and a new diagram. `capstone.yaml` has real addresses that can be
+called as they are.
+
+**How I found out what was missing.** The assistant downloaded a fresh copy and followed my README like an evaluator
+without a key. All tests passed, but the red fox post only said that it had no embedding yet. The main part of my
+project could not be seen without a key and about 9 minutes of waiting.
+
+**The second gap.** To force the wolf onto the fox post, you need the id of the wolf photo. That id was random on every
+computer, so I could not write it in the README. You could only find it by asking for the wolf post first and reading
+it there, and the README did not say that. Now the photos have fixed ids, the same as the posts always had.
+
+**Choices I agreed to before any code was written.** The saved answers are clearly called saved answers. The seed does
+not copy the old cost rows, so the cost log stays empty until the AI is really asked. It would look nicer with rows in
+it, but they would be about calls that never happened on that computer. And only the AI's answers are saved: the
+ranking and the guard still run live.
+
+**What I learned.** "It works on my machine" was true for me in every piece, because my database was already filled.
+Only an empty one shows what a new person sees.
+
+**Where AI helped.** It did the fresh copy test, wrote the seed and its tests, and drafted the README parts.
+
+**Where AI was wrong.** The README it wrote in piece 6 said to put `<image id>` in the address, but not where to find
+it, and I didn't notice either. In this piece it first told me that the app never shows a photo's id, which was not true:
+the answer for a wolf post has it. Its first version of the new diagram was also harder to follow than
+the old one, so it was drawn again.

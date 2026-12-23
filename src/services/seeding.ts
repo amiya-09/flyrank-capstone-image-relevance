@@ -18,18 +18,18 @@ export interface SeedReport {
  * `imageFolder` is the folder as the app sees it, and becomes part of each image's path.
  */
 export async function seedDataset(
-  { imageFiles, posts }: Dataset,
+  { images, posts }: Dataset,
   imageFolder: string,
   repositories: SeedDependencies,
 ): Promise<SeedReport> {
   const imagesAdded = await repositories.images.addMissing(
-    imageFiles.map((file) => `${imageFolder}/${file}`),
+    images.map(({ id, file }) => ({ id, imagePath: `${imageFolder}/${file}` })),
   );
   const postsAdded = await repositories.posts.addMissing(
     posts.map(({ id, title, content, expectedSubject }) => ({ id, title, content, expectedSubject })),
   );
   return {
-    images: { added: imagesAdded, alreadyThere: imageFiles.length - imagesAdded },
+    images: { added: imagesAdded, alreadyThere: images.length - imagesAdded },
     posts: { added: postsAdded, alreadyThere: posts.length - postsAdded },
   };
 }
