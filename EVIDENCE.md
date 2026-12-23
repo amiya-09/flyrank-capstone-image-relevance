@@ -3,7 +3,7 @@
 One pasted proof for each Definition of Done box in section 6 of the brief. A box is ticked only
 when its piece has been merged and the real output is pasted under it.
 
-**Ticked so far: 10 of 14.**
+**Ticked so far: 11 of 14.**
 
 ## AI processing
 
@@ -309,7 +309,69 @@ when its piece has been merged and the real output is pasted under it.
   ✓ tests/integration/upgrade.test.ts > old decisions keep their image, score, reason and review
   ```
 
-- [ ] API endpoints validated; the review workflow (approve / reject / inspect why) exists.
+- [x] API endpoints validated; the review workflow (approve / reject / inspect why) exists.
+
+  A real run on the real photos, logged in as a reviewer (ids and some fields left out). **Approve** the red fox
+  for the fox post with `POST /decisions/:id/review`, then send the same review again:
+
+  ```
+  HTTP 201  {"verdict":"APPROVED","note":"Clear, and it is winter","reviewedBy":"amiya","reviewedAt":"2026-12-23T10:00:29.989Z"}
+  HTTP 200  {"verdict":"APPROVED","note":"Clear, and it is winter","reviewedBy":"amiya","reviewedAt":"2026-12-23T10:00:29.989Z"}
+  ```
+
+  **Reject** two dogs playing for the post about teaching a dog to come. `GET /posts/:id/images` then says:
+
+  ```
+  4 of the 5 closest photos passed every check. A reviewer rejected 1 more
+  refused:  image-001.jpg  Rejected by amiya: Two dogs playing, nobody is calling them
+  ```
+
+  **Inspect why** with `GET /decisions/:id`. The guard's own decision is still there, next to the review:
+
+  ```json
+  {
+    "status": "SUGGESTED",
+    "reason": "Shows dog; similarity 0.612 and confidence 0.95 are high enough",
+    "rank": 3,
+    "similarity": 0.6123392067833494,
+    "confidence": 0.95,
+    "thresholds": { "similarity": 0.6, "confidence": 0.7 },
+    "reviews": [
+      { "verdict": "REJECTED", "note": "Two dogs playing, nobody is calling them", "reviewedBy": "amiya" }
+    ]
+  }
+  ```
+
+  Both reviews in the database:
+
+  ```
+       photo     |                post                | verdict  |  by   |                   note
+  ---------------+------------------------------------+----------+-------+------------------------------------------
+   image-048.jpg | How red foxes hunt in winter       | APPROVED | amiya | Clear, and it is winter
+   image-001.jpg | Teach your dog to come when called | REJECTED | amiya | Two dogs playing, nobody is calling them
+  ```
+
+  **Requests that are refused:** approving the gray wolf for the fox post, a review without a login, and a review
+  in someone else's name:
+
+  ```
+  HTTP 409  {"error":{"code":"NOT_A_SUGGESTION","message":"Only a suggested photo can be reviewed. The guard's answer was: Subject mismatch: expected red fox, detected gray wolf"}}
+  HTTP 401  {"error":{"code":"NOT_LOGGED_IN","message":"Log in first. Send the token from POST /auth/login in the header \"Authorization: Bearer <token>\""}}
+  HTTP 400  {"error":{"code":"INVALID_INPUT","message":"The request body is not valid","details":[{"field":"","message":"Unrecognized key: \"reviewedBy\""}]}}
+  ```
+
+  From `npm test` (some of the 54 cases for the reviews, the login and the lists):
+
+  ```
+  ✓ tests/integration/reviews.test.ts > rejecting > moves the photo to the refused ones, with the reviewer's reason
+  ✓ tests/integration/reviews.test.ts > the history > the newest review counts, and the old one stays
+  ✓ tests/integration/reviews.test.ts > the history > the same review twice is saved once, also at the same moment
+  ✓ tests/integration/reviews.test.ts > a photo that the guard refused > cannot be approved, and the answer says why it was refused
+  ✓ tests/integration/reviews.test.ts > a bad request gets a clean error, and nothing is saved > a rejection without a note
+  ✓ tests/integration/login.test.ts > guessing a password > after 5 wrong ones the name has to wait 15 minutes, even with the right password
+  ✓ tests/integration/login.test.ts > secrets > neither the password nor the token is in the database or the log
+  ✓ tests/integration/lists.test.ts > posts > no title gets a 400 that names the field
+  ```
 
 ## Quality and documentation
 
