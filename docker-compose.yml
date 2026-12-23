@@ -132,5 +132,20 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # Adds a person who may review, and shows their password once. Give it a name, for example
+  #   docker compose run --rm --build reviewer amiya
+  reviewer:
+    build:
+      context: .
+      target: app
+    entrypoint: ["node", "dist/src/jobs/addReviewer.js"]
+    profiles: ["reviewer"]
+    environment:
+      DATABASE_URL: postgresql://app:app@db:5432/image_relevance
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
 volumes:
   db-data:

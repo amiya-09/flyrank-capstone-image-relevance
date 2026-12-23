@@ -53,6 +53,7 @@ Image ──1:1── ImageMetadata   the tags                Post ──1:1─�
   │                                                     │
   └────1:n── MatchDecision ──n:1────────────────────────┘
                   └──1:n── ReviewAction   a person approved or rejected it
+                                └──n:1── Reviewer ──1:n── ReviewerLogin
 
 JobRun ──1:n── AiCall   one row per AI call, linked to the image or post it was for
 ```
@@ -62,6 +63,10 @@ JobRun ──1:n── AiCall   one row per AI call, linked to the image or post
   row gives the overall reason. An image somebody picked by hand is a check of its own, without a rank.
 - **Decisions are history.** Each row keeps the score, confidence and thresholds it was made with, and
   is never updated. Asking again saves new rows only if the answer changed.
+- **Reviews are history too.** Only a photo that the guard suggested can be reviewed. A review is about the photo
+  and the post, so it still counts after the photo gets a new decision. The newest one wins, and a rejected photo
+  is not suggested for that post again. The guard's own decision is not changed.
+- **Passwords and tokens are stored as hashes.** A login lasts 8 hours.
 - **The post's subject is typed in** by whoever adds the post. A post without one gets no suggestion.
 - **Embeddings remember** their model and a fingerprint of their text. An old one is not used for ranking,
   and is made again on the next run.
@@ -77,12 +82,12 @@ JobRun ──1:n── AiCall   one row per AI call, linked to the image or post
 
 | Endpoint | What it does |
 |---|---|
-| `GET /health` | Is the app up, and does the database answer? (works today) |
-| `POST /posts`, `GET /posts` | Add a post with its expected subject, list posts |
-| `GET /posts/:id/images` | The suggested images with their reasons, or "no confident match" with reasons (works today) |
-| `POST /posts/:id/images/:imageId/check` | Run the guard on one chosen image, such as the wolf (works today) |
-| `GET /decisions/:id` | Why an image was suggested or refused |
-| `POST /decisions/:id/review` | Approve or reject. Needs a logged-in reviewer |
+| `GET /health` | Is the app up, and does the database answer? |
+| `GET /posts`, `POST /posts` | List the posts, add one with its expected subject. Adding needs a login |
+| `GET /posts/:id/images` | The suggested images with their reasons, or "no confident match" with reasons |
+| `POST /posts/:id/images/:imageId/check` | Run the guard on one chosen image, such as the wolf |
+| `GET /decisions/:id` | Why an image was suggested or refused, and what reviewers said |
+| `POST /decisions/:id/review` | Approve, or reject with a note. Needs a login |
 | `POST /auth/login` | Get a reviewer token |
 | `GET /jobs`, `GET /costs` | Job progress and the cost log |
 
@@ -105,6 +110,8 @@ The AI clients sit behind an interface, so changing Gemini for a local model doe
 | How to save a check of several images | One row per image, sharing a `checkId` | A separate candidates table (reasons end up in two places), or one JSON column (hard to search and review) |
 | Who says what a post is about | The person adding it | AI reading the post: one more call, and a wrong guess weakens the guard's main check |
 | Who knows that a corgi is a dog | A list written by hand | AI listing other names: in a test it called a coyote a dog. A name missing from the list refuses a good photo, which is the safer mistake |
+| Can a reviewer overrule a refusal | No. The fix is the list of names, which helps every post | Letting a person approve the wolf: one careless click undoes the guard |
+| How a login works | Random tokens, with their hashes in the database | Signed tokens (JWT), which need one more secret in `.env` and cannot be ended early |
 | Where embeddings live | Plain number arrays in Postgres | pgvector, which 50 images do not need |
 
 ## What this is not

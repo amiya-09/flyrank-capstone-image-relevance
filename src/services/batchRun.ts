@@ -18,7 +18,7 @@ export type ItemOutcome =
 export interface RunTools {
   /** Call this right before every AI call. It waits for its turn, and throws when the budget is used up. */
   beforeCall(): Promise<void>;
-  aiCalls: AiCallRepository;
+  aiCalls: Pick<AiCallRepository, "record">;
   retry: BusyRetry;
 }
 
@@ -52,7 +52,7 @@ interface Batch<Item> extends RunLimits {
   /** Saves the new run, and returns its id. Not called when there is nothing to do. */
   startRun: () => Promise<string>;
   jobRuns: Pick<JobRunRepository, "saveProgress" | "finish">;
-  aiCalls: AiCallRepository;
+  aiCalls: Pick<AiCallRepository, "record">;
   sleep: Sleep;
   signal?: AbortSignal | undefined;
   onRetry: (item: Item, position: number, reason: string, waitMs: number) => void;

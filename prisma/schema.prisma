@@ -136,16 +136,46 @@ enum ReviewStatus {
   REJECTED
 }
 
+/// What a person said about a suggestion. A row is never changed: a new opinion is a new row, and the
+/// newest row about a photo and a post counts.
 model ReviewAction {
   id           String        @id @default(uuid())
   decisionId   String
   decision     MatchDecision @relation(fields: [decisionId], references: [id])
   reviewStatus ReviewStatus
   note         String?
+  /// The reviewer's name at the time. Both are empty only on reviews made before there was a login.
   reviewedBy   String?
+  reviewerId   String?
+  reviewer     Reviewer?     @relation(fields: [reviewerId], references: [id])
   reviewedAt   DateTime      @default(now())
 
   @@index([decisionId])
+}
+
+/// A person who may review. `npm run reviewer` adds one: there is no public sign-up.
+model Reviewer {
+  id           String   @id @default(uuid())
+  name         String   @unique
+  /// A salted hash. The password itself is not stored anywhere.
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  logins        ReviewerLogin[]
+  reviewActions ReviewAction[]
+}
+
+/// One login. The token itself is only sent to the reviewer, and this row keeps its hash.
+model ReviewerLogin {
+  id         String   @id @default(uuid())
+  reviewerId String
+  reviewer   Reviewer @relation(fields: [reviewerId], references: [id])
+  tokenHash  String   @unique
+  createdAt  DateTime @default(now())
+  expiresAt  DateTime
+
+  @@index([reviewerId])
 }
 
 // ---------- Background jobs and AI costs ----------

@@ -51,7 +51,7 @@ interface EmbeddingBatchDependencies extends RunLimits {
   model: EmbeddingModel;
   price: ModelPrice;
   embeddings: EmbeddingRepository;
-  aiCalls: AiCallRepository;
+  aiCalls: Pick<AiCallRepository, "record">;
   jobRuns: JobRunRepository;
   /** How many answers may break the rules before we leave a text for the next run. */
   maxAttempts: number;

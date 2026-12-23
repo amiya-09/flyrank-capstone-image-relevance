@@ -31,6 +31,8 @@
     "rank": "tsx src/jobs/rankImages.ts",
     "prematch": "prisma generate",
     "match": "tsx src/jobs/matchPost.ts",
+    "prereviewer": "prisma generate",
+    "reviewer": "tsx src/jobs/addReviewer.ts",
     "test:unit": "vitest run --project unit"
   },
   "dependencies": {

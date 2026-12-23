@@ -200,3 +200,35 @@ Vulpes vulpes example for the list, so the final score stays fair.
 **Where AI was wrong.** Its first version refused my only cyclist photo. The rule was made for the label
 "person", which is what that photo had in earlier runs. This time the vision model called it "woman riding
 bicycle". The rule now works for any label about a person, and looks at the label and the caption.
+
+## Piece 7: the review API and login
+
+**What I built.** A way for a person to have the last word. I log in, look at a photo the guard suggested, and
+approve it or reject it with a note. A rejected photo is not suggested for that post again, and everyone can see
+who said no and why. I also added the lists that my design promised: the posts, the job runs and the costs.
+
+**Choices I agreed to before any code was written.** A reviewer can't approve a photo that the guard refused. It
+would be handy when the guard is wrong, but then one careless click could put the wolf on the fox post. If a good
+photo is refused, I add the missing name to my list, and that helps every other post too. A rejection needs a
+note, because "no" without a reason helps nobody later. And there is no sign-up page. A command adds a reviewer
+and shows a random password once.
+
+**How the login works.** The app gives out a random token and keeps only its hash, so someone who reads the
+database can't log in with what they find. I didn't use JWTs. They need one more secret in the settings, and
+they can't be ended early without extra work.
+
+**How it did.** In the test run on my real photos, the red fox in the snow was approved, and the two dogs playing
+were rejected for my dog training post. They moved to the refused photos with the note. Approving the gray wolf
+for the fox post was not possible: "Subject mismatch: expected red fox, detected gray wolf".
+
+**What I learned.** The guard answers "is this a dog?", and only a person answers "is this the right dog photo?".
+Also, a review has to belong to the photo and the post, not to one saved decision. Photos get new decisions when
+the answer changes, and my "no" would have been forgotten.
+
+**Where AI helped.** It wrote the code and the tests. It also broke its own code on purpose in five places, such as
+removing the lock that stops a double click from saving two reviews, to check that a test fails each time.
+
+**Where AI was wrong.** It told me the two dogs were the first suggestion on my dog post. That was true in piece 6,
+but after tagging the photos again they came third, because the AI describes photos a little differently each
+time. Its first error message for a missing note was also useless: "expected string, received undefined". Now it
+says that the note is required.
