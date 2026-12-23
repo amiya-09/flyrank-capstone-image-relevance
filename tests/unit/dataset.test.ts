@@ -6,8 +6,8 @@ import { InvalidDatasetError, loadDataset } from "../../src/services/dataset.js"
 
 describe("the real dataset in data/", () => {
   test("has 50 photos with credits and 24 posts with a subject, and passes every check", async () => {
-    const { imageFiles, posts } = await loadDataset("data");
-    expect(imageFiles).toHaveLength(50);
+    const { images, posts } = await loadDataset("data");
+    expect(images).toHaveLength(50);
     expect(posts).toHaveLength(24);
   });
 });
@@ -63,6 +63,11 @@ describe("a dataset with mistakes", () => {
   test("two posts with the same id", async () => {
     await edit("posts.json", (json) => (json[1].id = json[0].id));
     expect(await problems()).toContain("two posts have the id");
+  });
+
+  test("two photos with the same id", async () => {
+    await edit("images.json", (json) => (json.images[1].id = json.images[0].id));
+    expect(await problems()).toContain("two photos have the id");
   });
 
   test("broken JSON is named, and other problems are still listed with it", async () => {

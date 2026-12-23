@@ -21,6 +21,8 @@
     "db:migrate": "prisma migrate deploy",
     "predb:seed": "prisma generate",
     "db:seed": "tsx src/jobs/seed.ts",
+    "predb:seed:demo": "prisma generate",
+    "db:seed:demo": "tsx src/jobs/seed.ts --with-saved-answers",
     "pretag": "prisma generate",
     "tag": "tsx src/jobs/tagImage.ts",
     "pretag:all": "prisma generate",

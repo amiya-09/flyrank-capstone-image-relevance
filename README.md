@@ -9,6 +9,9 @@ FlyRank backend capstone by Amiya Singh.
 > **Top-1 precision: 93% (25 of 27 first suggestions were right)**, on 12 posts that I kept back while
 > building. For the posts where no photo fits, it refused every time. [How I measured it](#how-good-is-it).
 
+[Run it](#run-it) | [Check it yourself](#check-it-yourself) | [How it fits together](#how-it-fits-together) |
+[Tests](#run-the-tests) | [Score](#how-good-is-it) | [Limitations](#limitations)
+
 ## Run it
 
 You need Docker.
@@ -25,16 +28,124 @@ curl http://localhost:3000/health
 # {"status":"ok","checks":{"app":"ok","database":"ok"}}
 ```
 
-Then load the demo photos and posts:
+Then load the demo data:
 
 ```sh
-docker compose run --rm --build seed
+docker compose run --rm --build seed-demo
 ```
 
-Running it again adds nothing twice and never changes what is already there. To start again from an
+This adds the 50 photos, the 24 posts, and **what the AI said about them in an earlier run of mine**. So you can
+try everything below without a key and without waiting. The matching and the guard are not saved: they run live on
+your computer.
+
+To let the AI look at the photos itself, load only the photos and posts with
+`docker compose run --rm --build seed`, and go on with [Tag the photos](#tag-the-photos).
+
+Running a seed again adds nothing twice and never changes what is already there. To start again from an
 empty database, use `docker compose down -v` first.
 
 `docker compose down` stops it. Add `-v` to delete the database as well.
+
+## Check it yourself
+
+These are the six checks from the capstone brief. Checks 2 to 4 work right after `seed-demo`. Check 5 needs only
+Node. Checks 1 and 6 are about real AI calls, so they need a free Gemini key.
+
+**1. The batch job tags every photo.** The demo seed has already filled in the tags, so start with an empty
+database. [Tag the photos](#tag-the-photos) says how to get a key.
+
+```sh
+docker compose down -v
+docker compose up --build                 # and the rest in another terminal
+docker compose run --rm --build seed      # not seed-demo
+docker compose run --rm --build tag       # 4 to 6 minutes
+docker compose run --rm --build embed     # about 5 minutes
+```
+
+**2. The red fox post gets a red fox.** `suggestions` has red foxes only, closest first. No wolf or dog is among the
+5 closest photos. The arctic fox is, and it is in `refused`:
+
+```sh
+curl http://localhost:3000/posts/793ced29-5255-587b-83f4-bc43cf401a9d/images
+```
+
+**3. A wolf forced onto the red fox post is refused.** The reason is `Subject mismatch: expected red fox, detected gray wolf`:
+
+```sh
+curl -X POST http://localhost:3000/posts/793ced29-5255-587b-83f4-bc43cf401a9d/images/278c325e-106e-57de-9d1c-14861cf8868a/check
+```
+
+**4. Nothing fits the red panda post.** The answer is `No confident match: none of the 5 closest photos passed (5 not
+showing red panda)`, with a reason for each photo:
+
+```sh
+curl http://localhost:3000/posts/5284504b-7a67-534b-962c-c9eb07c4182d/images
+```
+
+**5. The score is the one at the top of this page.**
+
+```sh
+npm ci
+npm run eval
+```
+
+**6. Every AI call is in the cost log.** After check 1, this shows the total and the newest calls. After only
+`seed-demo` it is empty, because no AI was asked on your computer:
+
+```sh
+curl http://localhost:3000/costs
+```
+
+## How it fits together
+
+```
+IN THE BACKGROUND (slow, asks the AI)
+
+  photos --> tag job --> vision model --> check the answer --> tags + caption + confidence
+                                                                     |
+                                                                     v
+  posts ---------------------------------------------------------> embed job --> embeddings
+
+  Every AI call gets a row in the cost log, also when it fails.
+
+
+WHEN SOMEONE ASKS (fast, asks no AI)
+
+  GET /posts/:id/images
+    --> rank the photos: whose embedding is closest to the post's?
+      --> mismatch guard, for each of the 5 closest photos:
+          right subject?  close enough?  was the AI sure?
+            --> three times yes:  suggested --> a person approves or rejects it
+            --> one no:           refused
+            --> no photo passed:  "no confident match"
+          Every answer comes with its reason.
+```
+
+The code is split into layers, so the database or the AI provider can change without touching the
+rules:
+
+```
+routes/ (HTTP)  --+
+                  +--> services/ (the rules) --> repositories/ --> Postgres
+jobs/ (commands) -+          |
+                             +--> lib/ (Gemini client, retries, costs, logger)
+```
+
+| Folder | Job |
+|---|---|
+| `src/routes/` | HTTP only: read the request, call a service, send the answer |
+| `src/jobs/` | Commands and slow background work |
+| `src/services/` | The rules |
+| `src/repositories/` | The only place that talks to the database |
+| `src/lib/` | General helpers, such as the logger and the Gemini client |
+| `src/schemas/` | Checks on data coming from outside, such as the AI's answers |
+| `src/config/` | Settings, such as the limits and the list of names |
+
+Every error has the same shape:
+
+```json
+{ "error": { "code": "NOT_FOUND", "message": "No route for GET /nope" } }
+```
 
 ## Run the tests
 
@@ -50,7 +161,7 @@ npm test
 
 ## Tag the photos
 
-This needs the demo data from "Run it" and a free Gemini key from
+This needs the photos from `docker compose run --rm --build seed`, and a free Gemini key from
 [Google AI Studio](https://aistudio.google.com/apikey). It does not need a credit card. Copy
 `.env.example` to `.env`, put the key in it as `GEMINI_API_KEY`, then:
 
@@ -101,7 +212,8 @@ private photos.
 
 ## Rank the photos for a post
 
-This needs the tags from the step above and the same key. First turn the photos and posts into embeddings,
+`seed-demo` has done this step too. To do it with the real AI, you need the tags from the step above and the same
+key. First turn the photos and posts into embeddings,
 lists of numbers where a similar meaning gives similar numbers:
 
 ```sh
@@ -141,8 +253,9 @@ How red foxes hunt in winter
 
 ## Ask which photos fit a post
 
-This needs the tags and embeddings from the steps above. It asks no AI, so it is free, fast and needs no key.
-With the app running, ask for the fox post. The ids of the demo posts are in `data/posts.json`:
+This needs tags and embeddings, from `seed-demo` or from the two steps above. It asks no AI, so it is free, fast
+and needs no key. With the app running, ask for the fox post. The ids of the demo posts are in `data/posts.json`,
+and those of the photos in `data/images.json`:
 
 ```sh
 curl http://localhost:3000/posts/793ced29-5255-587b-83f4-bc43cf401a9d/images
@@ -169,7 +282,8 @@ second. A photo has to pass three checks:
 
 ```sh
 npm run match -- how-red-foxes-hunt-in-winter image-029.jpg
-# or: curl -X POST http://localhost:3000/posts/<post id>/images/<image id>/check
+# or: docker compose run --rm --build match how-red-foxes-hunt-in-winter image-029.jpg
+# or: curl -X POST http://localhost:3000/posts/<post id>/images/<photo id>/check
 ```
 
 ```
@@ -319,7 +433,7 @@ wrong image is worse than no image. I wrote these rules down before I saw a scor
 
 **Score your own run.** After tagging and embedding, `npm run eval -- --database` scores what is in your
 database. It can be a little different from the number above. Reviews are left out, because the score is about the
-guard.
+guard. After `seed-demo` it says 100% (8 of 8), with one right photo missed. That is one run, and one run can be lucky.
 
 `npm test` checks the score too, so a change that makes the answers worse fails the tests.
 
@@ -329,7 +443,7 @@ guard.
 cp .env.example .env
 docker compose up -d --wait db
 npm run db:migrate
-npm run db:seed      # the demo photos and posts
+npm run db:seed:demo # the demo photos and posts, with the saved AI answers
 npm run dev          # restarts when a file changes
 ```
 
@@ -337,52 +451,14 @@ If the app is also running in Docker, stop it first with `docker compose stop ap
 port 3000. Every setting is explained in [.env.example](.env.example). A missing or wrong setting
 stops the app at startup and names the setting.
 
-## How it fits together
-
-```
-Images -----------------> vision model --> tags + caption + confidence    works
-                                              |
-                                              +--> embedding of the tags  works
-Posts --------------------------------------> embedding of the text       works
-
-GET /posts/:id/images                                                     works
-    --> rank images by similarity                                         works
-        --> mismatch guard: subject + similarity + confidence             works
-            --> suggested images, each with the reason                    works
-            --> or "no confident match", with the reasons                 works
-                --> a person approves or rejects it                       works
-
-npm run eval --> the same ranking and guard, compared with my answer key  works
-
-GET /health --> is the app up, and does the database answer?              works
-```
-
-The code is split into layers, so the database or the AI provider can change without touching the
-rules:
-
-| Folder | Job |
-|---|---|
-| `src/routes/` | HTTP only: read the request, call a service, send the answer |
-| `src/jobs/` | Commands and slow background work |
-| `src/services/` | The rules |
-| `src/repositories/` | The only place that talks to the database |
-| `src/lib/` | General helpers, such as the logger and the Gemini client |
-| `src/schemas/` | Checks on data coming from outside, such as the AI's answers |
-| `src/config/` | Settings |
-
-Every error has the same shape:
-
-```json
-{ "error": { "code": "NOT_FOUND", "message": "No route for GET /nope" } }
-```
-
 ## The demo data
 
 | Where | What |
 |---|---|
 | `data/images/` | 50 photos, up to 800 pixels a side: red foxes, wolves, dogs, bears, deer, other animals, everyday things, and a few unclear shots |
-| `data/images.json` | Who took each photo and where it came from |
+| `data/images.json` | The id of each photo, who took it and where it came from |
 | `data/posts.json` | 24 short posts, each with the subject I typed in |
+| `data/saved-answers.json` | What the AI said about all photos and posts in one run, for `seed-demo` |
 | `eval/answer-key.json` | Which photos I say are right for each post, or none |
 | `eval/recordings/` | What the AI said about all photos and posts in three runs, for the score |
 
@@ -400,6 +476,8 @@ the photos. Thank you to every photographer named in [data/images.json](data/ima
 
 ## Limitations
 
+- `seed-demo` shows answers from an earlier AI run, not from yours. They go through the same checks when they are
+  loaded, but the real AI job is only tested when you run it with a key.
 - Every reviewer can do the same things, and can change what another one decided. The history shows who did what.
 - Rejecting a photo does not bring in the sixth closest one. The guard still looks at the same 5.
 - The count of wrong passwords is kept in memory, so restarting the app starts it again. Someone could also use it

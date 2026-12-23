@@ -29,7 +29,7 @@ async function answers(split: "tune" | "test"): Promise<Answer[]> {
 test("there are three AI runs, and each has every photo and every post", () => {
   expect(recordings.map(({ name }) => name)).toEqual(["run-1", "run-2", "run-3"]);
   for (const { name, photos, posts } of recordings) {
-    expect(photos.map(({ file }) => file), name).toEqual(dataset.imageFiles);
+    expect(photos.map(({ file }) => file), name).toEqual(dataset.images.map(({ file }) => file));
     expect(posts.map(({ slug }) => slug), name).toEqual(dataset.posts.map(({ slug }) => slug));
   }
 });

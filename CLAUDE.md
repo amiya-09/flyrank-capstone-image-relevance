@@ -66,7 +66,9 @@ was wrong and what was changed.
 
 - `docker compose up --build`: Postgres, then migrations, then the app on port 3000
 - `docker compose up -d --wait db`, then `npm test`: all tests. `npm run test:unit` needs no database.
-- `docker compose run --rm --build seed` (or `npm run db:seed`): loads the demo photos and posts
+- `docker compose run --rm --build seed-demo` (or `npm run db:seed:demo`): loads the demo photos and posts, and the AI
+  answers from an earlier run. Everything except the AI jobs then works without a key
+- `docker compose run --rm --build seed` (or `npm run db:seed`): only the photos and posts, for the real AI jobs
 - `npm run tag -- data/images/image-005.jpg`: tags one photo with the real AI. Needs `GEMINI_API_KEY`
 - `npm run tag:all` (or `docker compose run --rm --build tag`): tags every waiting photo. Needs the key
 - `npm run embed` (or `docker compose run --rm --build embed`): makes the missing or outdated embeddings. Needs the key
@@ -76,7 +78,8 @@ was wrong and what was changed.
 - `npm run eval`: the final score on the 12 "test" posts, from saved AI answers. No AI, no key, no database.
   Add `-- --database` to score your own tagging run
 - `npm run eval:tune`: tries many limits on the 12 "tune" posts. No AI, no key
-- `npm run eval:record -- run-1`: saves the AI answers in the database for the eval
+- `npm run eval:record -- run-1`: saves the AI answers in the database for the eval. The name `demo` saves them for
+  `seed-demo` instead, in `data/saved-answers.json`
 - `npm run reviewer -- amiya`: adds a reviewer, or gives them a new password. Shows it once
 - `npm run typecheck`, `npm run dev`, `npm run db:migrate`
 
@@ -94,7 +97,7 @@ src/
   lib/           generic helpers: AI clients, retry, cost tracker, logger
   schemas/       Zod schemas for model output and API input
   config/        env validation, thresholds
-data/            demo photos, their credits, and the posts
+data/            demo photos, their ids and credits, the posts, and saved AI answers for the demo
 eval/            the answer key, the saved AI answers and the scoring. Nothing in src/ may read it
 ```
 
@@ -126,6 +129,8 @@ eval/            the answer key, the saved AI answers and the scoring. Nothing i
 - Schema changes are migrations. Never edit one that has been merged.
 - `imageId` always means `Image.id`, in every table.
 - Prisma does not undo a migration that fails halfway. Put a step that existing data can break first.
+- The ids of the demo photos and posts are fixed, because the README and `capstone.yaml` use them. Never change one.
+- `seed-demo` only fills in what is missing, and writes nothing to the cost log, because no AI was asked.
 - Running a job twice must not create duplicates or pay for the same image twice.
 - A decision keeps the score and reason it was made with. Changing a threshold never rewrites
   history.
@@ -143,7 +148,7 @@ eval/            the answer key, the saved AI answers and the scoring. Nothing i
 - The normal test run makes no real AI calls: it uses fake providers and gives the same result every
   time. `tests/unit/accuracy.test.ts` scores the saved AI answers, so a worse guard fails the tests.
 - If the text of an embedding or the demo posts change, the saved answers are out of date and have to be made
-  again: tag and embed in an empty database, then `npm run eval:record`.
+  again: tag and embed in an empty database, then `npm run eval:record`. The same goes for the demo's saved answers.
 - Database tests use a real, separate test database.
 - Always cover the scary cases: malformed model output, wolf on a fox post, nothing fits, the job
   run twice, the AI provider down.

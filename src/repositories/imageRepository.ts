@@ -1,5 +1,5 @@
 // Reads and writes images and their tags.
-import type { PrismaClient } from "../../generated/prisma/client.js";
+import type { ImageMetadata, PrismaClient } from "../../generated/prisma/client.js";
 import type { ImageTags } from "../schemas/visionOutput.schema.js";
 
 /**
@@ -23,15 +23,25 @@ export interface LibraryCounts {
   waiting: number;
 }
 
+export interface NewImage {
+  id: string;
+  imagePath: string;
+}
+
 export interface ImageRepository {
-  /** Adds the paths that are not there yet, waiting to be tagged. Returns how many were added. */
-  addMissing(imagePaths: string[]): Promise<number>;
+  /**
+   * Adds the images whose path is not there yet, waiting to be tagged. An image that is already there keeps
+   * its own id. Returns how many were added.
+   */
+  addMissing(images: NewImage[]): Promise<number>;
   /**
    * The paths that need tags, in order. Leaves out FAILED images: asking again would most likely cost
    * the same and fail the same way, so a person decides.
    */
   findWaiting(): Promise<string[]>;
   countLibrary(): Promise<LibraryCounts>;
+  /** The tags of every tagged image, found by its path. */
+  findAllTags(): Promise<Map<string, ImageTags>>;
   findId(imagePath: string): Promise<string | undefined>;
   /** Marks the image as IN_PROGRESS. Of two runs at the same moment, only one gets the claim. */
   claimForTagging(imagePath: string): Promise<TaggingClaim>;
@@ -44,10 +54,10 @@ export interface ImageRepository {
 
 export function createImageRepository(prisma: PrismaClient): ImageRepository {
   return {
-    async addMissing(imagePaths) {
+    async addMissing(images) {
       // The database skips paths it already has, so two runs at the same time are safe too.
       const { count } = await prisma.image.createMany({
-        data: imagePaths.map((imagePath) => ({ imagePath })),
+        data: images.map(({ id, imagePath }) => ({ id, imagePath })),
         skipDuplicates: true,
       });
       return count;
@@ -77,6 +87,14 @@ export function createImageRepository(prisma: PrismaClient): ImageRepository {
       return { tagged, flagged, failed, waiting: all - tagged - failed };
     },
 
+    async findAllTags() {
+      const images = await prisma.image.findMany({
+        where: { taggingStatus: "COMPLETED" },
+        select: { imagePath: true, metadata: true },
+      });
+      return new Map(images.flatMap(({ imagePath, metadata }) => (metadata ? [[imagePath, toTags(metadata)]] : [])));
+    },
+
     async findId(imagePath) {
       return (await prisma.image.findUnique({ where: { imagePath }, select: { id: true } }))?.id;
     },
@@ -87,9 +105,7 @@ export function createImageRepository(prisma: PrismaClient): ImageRepository {
 
       const { id, taggingStatus, updatedAt, metadata } = image;
       if (taggingStatus === "COMPLETED" && metadata) {
-        const { subject, category, attributes, caption, confidence, isFlagged } = metadata;
-        const tags = { subject, category, attributes, caption, confidence } as ImageTags;
-        return { outcome: "already-tagged", tags, isFlagged };
+        return { outcome: "already-tagged", tags: toTags(metadata), isFlagged: metadata.isFlagged };
       }
       const isStale = Date.now() - updatedAt.getTime() > STALE_CLAIM_MS;
       if (taggingStatus === "IN_PROGRESS" && !isStale) return { outcome: "busy" };
@@ -127,4 +143,9 @@ export function createImageRepository(prisma: PrismaClient): ImageRepository {
       });
     },
   };
+}
+
+/** Only checked answers are ever saved, so the category is one we know. */
+function toTags({ subject, category, attributes, caption, confidence }: ImageMetadata): ImageTags {
+  return { subject, category, attributes, caption, confidence } as ImageTags;
 }

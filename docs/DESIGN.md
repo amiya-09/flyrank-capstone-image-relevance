@@ -118,6 +118,7 @@ The AI clients sit behind an interface, so changing Gemini for a local model doe
 | Can a reviewer overrule a refusal | No. The fix is the list of names, which helps every post | Letting a person approve the wolf: one careless click undoes the guard |
 | How a login works | Random tokens, with their hashes in the database | Signed tokens (JWT), which need one more secret in `.env` and cannot be ended early |
 | What the score is measured on | AI answers saved in the repo, from three runs | The database, which gives another number after each tagging run |
+| How to try it without a key | A demo seed with AI answers saved in the repo. It leaves the cost log empty, because no AI was asked | Copying the old cost rows too, which would show calls that never happened on that computer |
 | Where embeddings live | Plain number arrays in Postgres | pgvector, which 50 images do not need |
 
 ## What this is not

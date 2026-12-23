@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import type { EmbeddingRepository, PostText, TaggedPhoto } from "../src/repositories/embeddingRepository.js";
 import type { DemoPost } from "../src/schemas/dataset.schema.js";
+import { savedAnswersSchema, savedPhotoSchema } from "../src/schemas/savedAnswers.schema.js";
 
 export const RECORDINGS_FOLDER = fileURLToPath(new URL("./recordings/", import.meta.url));
 
@@ -16,44 +17,10 @@ export type StoredAnswers = Pick<
   "findPost" | "findTaggedPhotos" | "findTaggedPhoto" | "countUntaggedPhotos"
 >;
 
-/** The numbers of an embedding as one short text. 768 numbers written out would make the files 3 times as big. */
-export function packEmbedding(embedding: readonly number[]): string {
-  const bytes = Buffer.alloc(embedding.length * 4);
-  embedding.forEach((value, index) => bytes.writeFloatLE(value, index * 4));
-  return bytes.toString("base64");
-}
-
-function unpackEmbedding(text: string): number[] {
-  const bytes = Buffer.from(text, "base64");
-  return Array.from({ length: bytes.length / 4 }, (_, index) => bytes.readFloatLE(index * 4));
-}
-
-const vectorColumns = {
-  /** Fingerprint of the text that was embedded. */
-  sourceHash: z.string(),
-  embedding: z
-    .base64()
-    .refine((text) => Buffer.from(text, "base64").length % 4 === 0, "is cut off")
-    .transform(unpackEmbedding),
-};
-
-const recordingSchema = z.object({
-  recordedAt: z.iso.date(),
-  embeddingModel: z.string(),
-  photos: z.array(
-    z.object({
-      file: z.string(),
-      subject: z.string(),
-      caption: z.string(),
-      confidence: z.number().min(0).max(1),
-      ...vectorColumns,
-    }),
-  ),
-  posts: z.array(z.object({ slug: z.string(), ...vectorColumns })),
+// The eval never needed the category and the attributes, so its recordings do not have them.
+const recordingSchema = savedAnswersSchema.extend({
+  photos: z.array(savedPhotoSchema.omit({ category: true, attributes: true })),
 });
-
-/** How a recording is written to its file. */
-export type RecordingFile = z.input<typeof recordingSchema>;
 
 export interface Recording extends z.output<typeof recordingSchema> {
   /** The name of the file, such as "run-1". */

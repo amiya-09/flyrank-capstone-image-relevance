@@ -2,11 +2,11 @@
 import { open, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import type { z } from "zod";
-import { type DemoPost, imagesFileSchema, postsFileSchema } from "../schemas/dataset.schema.js";
+import { type DemoImage, type DemoPost, imagesFileSchema, postsFileSchema } from "../schemas/dataset.schema.js";
 
 export interface Dataset {
-  /** Names inside the images folder, such as "image-001.jpg". */
-  imageFiles: string[];
+  /** `file` is the name inside the images folder, such as "image-001.jpg". */
+  images: DemoImage[];
   posts: DemoPost[];
 }
 
@@ -24,9 +24,11 @@ export async function loadDataset(folder: string): Promise<Dataset> {
   const credits = await readJson(folder, "images.json", imagesFileSchema, problems);
   const posts = await readJson(folder, "posts.json", postsFileSchema, problems);
 
-  const imageFiles = credits?.images.map((image) => image.file) ?? [];
+  const images = credits?.images.map(({ id, file }) => ({ id, file })) ?? [];
+  const imageFiles = images.map(({ file }) => file);
   if (credits) {
     problems.push(...repeated(imageFiles).map((file) => `images.json lists ${file} twice`));
+    problems.push(...repeated(images.map(({ id }) => id)).map((id) => `two photos have the id ${id}`));
     problems.push(...(await checkImageFolder(path.join(folder, "images"), imageFiles)));
   }
   if (posts) {
@@ -37,7 +39,7 @@ export async function loadDataset(folder: string): Promise<Dataset> {
   }
 
   if (!posts || problems.length > 0) throw new InvalidDatasetError(folder, problems);
-  return { imageFiles, posts };
+  return { images, posts };
 }
 
 async function readJson<T>(

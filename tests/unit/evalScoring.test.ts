@@ -4,8 +4,9 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
-import { loadRecordings, packEmbedding, readRecording, type Recording } from "../../eval/recording.js";
+import { loadRecordings, readRecording, type Recording } from "../../eval/recording.js";
 import { answerPosts, labelledPosts, NotReadyError, rankPosts, scoreOf, scoreWithoutGuard } from "../../eval/scoring.js";
+import { packEmbedding } from "../../src/lib/packedEmbedding.js";
 import type { DemoPost } from "../../src/schemas/dataset.schema.js";
 import { fingerprint, photoInput, postInput } from "../../src/services/embeddingText.js";
 
