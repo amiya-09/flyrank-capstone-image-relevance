@@ -3,6 +3,7 @@ name: flyrank-capstone-image-relevance
 run: docker compose up --build
 seed: docker compose run --rm --build seed
 test: npm ci && docker compose up -d --wait db && npm test
+eval: npm ci && npm run eval
 base_url: http://localhost:3000
 endpoints:
   - GET /health

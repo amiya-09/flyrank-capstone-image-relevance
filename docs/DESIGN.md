@@ -45,6 +45,11 @@ for the same thing, such as "Vulpes vulpes", or a corgi for a dog. A less exact 
 refused for "red fox". The thresholds, the other names and how many images to check are settings in
 `config/`.
 
+**The score.** `npm run eval` sends 12 labelled posts, kept back while building, through the same ranking and
+guard, and compares the first suggestion with the answer key. It uses saved answers from three AI runs, so the
+number is always the same. The limits come from 12 other posts, where a wrong photo costs 2 points and a right
+answer earns 1.
+
 ## Data model
 
 ```
@@ -112,6 +117,7 @@ The AI clients sit behind an interface, so changing Gemini for a local model doe
 | Who knows that a corgi is a dog | A list written by hand | AI listing other names: in a test it called a coyote a dog. A name missing from the list refuses a good photo, which is the safer mistake |
 | Can a reviewer overrule a refusal | No. The fix is the list of names, which helps every post | Letting a person approve the wolf: one careless click undoes the guard |
 | How a login works | Random tokens, with their hashes in the database | Signed tokens (JWT), which need one more secret in `.env` and cannot be ended early |
+| What the score is measured on | AI answers saved in the repo, from three runs | The database, which gives another number after each tagging run |
 | Where embeddings live | Plain number arrays in Postgres | pgvector, which 50 images do not need |
 
 ## What this is not

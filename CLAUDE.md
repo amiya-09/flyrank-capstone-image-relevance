@@ -73,6 +73,10 @@ was wrong and what was changed.
 - `npm run rank -- how-red-foxes-hunt-in-winter`: the closest photos for one post. No AI, no key
 - `npm run match -- how-red-foxes-hunt-in-winter`: what the guard says about the closest photos. Add
   `image-029.jpg` to check only that photo. No AI, no key
+- `npm run eval`: the final score on the 12 "test" posts, from saved AI answers. No AI, no key, no database.
+  Add `-- --database` to score your own tagging run
+- `npm run eval:tune`: tries many limits on the 12 "tune" posts. No AI, no key
+- `npm run eval:record -- run-1`: saves the AI answers in the database for the eval
 - `npm run reviewer -- amiya`: adds a reviewer, or gives them a new password. Shows it once
 - `npm run typecheck`, `npm run dev`, `npm run db:migrate`
 
@@ -91,7 +95,7 @@ src/
   schemas/       Zod schemas for model output and API input
   config/        env validation, thresholds
 data/            demo photos, their credits, and the posts
-eval/            the answer key. Nothing in src/ may read it
+eval/            the answer key, the saved AI answers and the scoring. Nothing in src/ may read it
 ```
 
 - `routes/` and `jobs/` are both entry points. They call `services/`, and never import Prisma.
@@ -130,13 +134,16 @@ eval/            the answer key. Nothing in src/ may read it
 - Bad input gets a clean 4xx in JSON, never a 500.
 - Only a photo that the guard suggested can be reviewed. A rejected photo is not suggested for that post again.
 - The eval scores the guard, so it must not let saved reviews change the answers.
+- Limits and names are chosen with the "tune" posts only. Never change them to improve the "test" score.
 - Review actions need a logged-in reviewer. The reviewer comes from the token, not the body.
 - Secrets live in `.env` only. Never commit or log them. New variables go in `.env.example` too.
 
 ## Tests
 
 - The normal test run makes no real AI calls: it uses fake providers and gives the same result every
-  time. The eval against stored model output is a separate command.
+  time. `tests/unit/accuracy.test.ts` scores the saved AI answers, so a worse guard fails the tests.
+- If the text of an embedding or the demo posts change, the saved answers are out of date and have to be made
+  again: tag and embed in an empty database, then `npm run eval:record`.
 - Database tests use a real, separate test database.
 - Always cover the scary cases: malformed model output, wolf on a fox post, nothing fits, the job
   run twice, the AI provider down.

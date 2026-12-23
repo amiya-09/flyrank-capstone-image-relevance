@@ -6,8 +6,8 @@ If nothing fits, it says "no confident match" and explains why.
 
 FlyRank backend capstone by Amiya Singh.
 
-> **Status: it suggests photos for a post, refuses the wrong ones with a reason, and lets a person approve
-> or reject a suggestion.** The final score on the posts I kept back comes next.
+> **Top-1 precision: 93% (25 of 27 first suggestions were right)**, on 12 posts that I kept back while
+> building. For the posts where no photo fits, it refused every time. [How I measured it](#how-good-is-it).
 
 ## Run it
 
@@ -258,6 +258,71 @@ The database keeps only hashes of the passwords and tokens, so there is no secre
 Each shows the newest 50. Add `?limit=200` for more, which is the most you can get. With a login you can also add a
 post: `POST /posts` with a `title`, `content` and `expectedSubject`. It gets photos after the next `embed` run.
 
+## How good is it?
+
+`npm run eval` compares the answers with [my answer key](eval/answer-key.json). It asks no AI, and needs no key
+and no database:
+
+```sh
+npm ci
+npm run eval
+```
+
+```
+12 posts that were kept back, in 3 saved AI runs
+Limits: similarity 0.60, confidence 0.70
+
+Top-1 precision: 93% (25 of 27 first suggestions were right)
+Nothing fits: refused 9 of 9
+A right photo exists, but none was suggested: 0 of 27
+Without the guard: 69% (25 of 36 closest photos were right)
+
+run    right  wrong  rightly refused  missed
+run-1      9      0                3       0
+run-2      8      1                3       0
+run-3      8      1                3       0
+all       25      2                9       0
+```
+
+- **Top-1 precision** is about the posts that got a suggestion: how often was the first photo one that I picked?
+- **Without the guard,** every post simply gets its closest photo. The guard found the same 25 right photos. What
+  it adds is that it says no to the rest.
+- **Both mistakes are the same post.** "Why wolves howl" got a wolf that is not howling. The guard checks that it
+  is a wolf, not what it is doing.
+- **Three runs, because the AI is not steady.** It describes the photos a little differently each time, so one
+  run could be lucky. I tagged and embedded everything three times and saved the answers in `eval/recordings/`.
+  That is also why you get the same number as I do.
+- **It is a small test.** The 27 are 9 posts in 3 runs, not 27 different posts. One post that changes its answer
+  in every run moves the score by 11 points.
+- **One of the 12 was not fully kept back.** I looked at "Vulpes vulpes: a species profile" earlier, because the brief
+  asks for that example, and the list of names has it. Without that post it is 22 of 24, which is 92%.
+
+**How the limits were chosen.** `npm run eval:tune` tries 510 pairs of limits on the 12 *other* posts, the ones for
+tuning. A right answer is 1 point, refusing when there is a right photo is 0, and a wrong photo is -2, because a
+wrong image is worse than no image. I wrote these rules down before I saw a score:
+
+| Similarity limit | Right | Wrong | Rightly refused | Missed | Points |
+|---|---|---|---|---|---|
+| 0.40 to 0.62 | 26 | 1 | 9 | 0 | **33** |
+| 0.63 | 24 | 1 | 9 | 2 | 31 |
+| 0.64 to 0.65 | 22 | 0 | 9 | 5 | 31 |
+| 0.70 | 13 | 0 | 9 | 14 | 22 |
+| 0.81 and up | 0 | 0 | 9 | 27 | 9 |
+
+- **0.60 stays,** because nothing scores better. A limit of 0.64 does stop the one wrong photo, but it
+  also loses 4 right ones.
+- **The similarity limit did not stop a single mistake here.** At 0.40 the score is the same as at 0.60. On these
+  posts the subject check does the work. The limit is a second net, for a photo with the right name that has nothing to do
+  with the post, and my posts do not have such a case.
+- **0.70 for confidence stays too.** Every limit from 0.50 to 0.95 gives the same score, so my posts cannot say
+  which one is best.
+
+**Score your own run.** After tagging and embedding, `npm run eval -- --database` scores what is in your
+database. It can be a little different from the number above. Reviews are left out, because the score is about the
+guard.
+
+`npm test` checks the score too, so a change that makes the answers worse fails the tests.
+
 ## Work on it
 
 ```sh
@@ -286,6 +351,8 @@ GET /posts/:id/images                                                     works
             --> suggested images, each with the reason                    works
             --> or "no confident match", with the reasons                 works
                 --> a person approves or rejects it                       works
+
+npm run eval --> the same ranking and guard, compared with my answer key  works
 
 GET /health --> is the app up, and does the database answer?              works
 ```
@@ -317,10 +384,11 @@ Every error has the same shape:
 | `data/images.json` | Who took each photo and where it came from |
 | `data/posts.json` | 24 short posts, each with the subject I typed in |
 | `eval/answer-key.json` | Which photos I say are right for each post, or none |
+| `eval/recordings/` | What the AI said about all photos and posts in three runs, for the score |
 
 - **The names give nothing away.** A photo is called `image-017.jpg`, not `wolf.jpg`, so a match has
   to come from what is in the picture.
-- **The app cannot see the answers.** The answer key is outside `src/` and `data/`, it is not in the
+- **The app cannot see the answers.** The `eval/` folder is outside `src/` and `data/`, it is not in the
   Docker image, and the seed command does not load it.
 - **Half the posts are kept back.** 12 are for tuning the thresholds and 12 are only for the final
   score, so the score is not measured on the posts I tuned with. For some posts, the right answer is
@@ -338,19 +406,22 @@ the photos. Thank you to every photographer named in [data/images.json](data/ima
   to lock a reviewer out for 15 minutes on purpose.
 - The list of other names is written by hand. If a name is missing, a good photo is refused. That is the safer
   mistake, but a post about a new subject may need a new line in the list.
-- The guard only compares the subject, not what is happening. The post about teaching a dog to come gets a
-  photo of two dogs playing first, which I did not pick as a right answer.
-- The 0.60 for similarity is a starting point. Some right photos score only just above it.
+- The guard only compares the subject, not what is happening. All 3 wrong first photos, in the final score
+  and on the tuning posts, are of this kind: a wolf that is not howling, twice, and two dogs playing for the post
+  about teaching a dog to come.
+- Some right photos score only just above the 0.60 for similarity. With other posts, or another embedding model,
+  the limit has to be tuned again.
 - If an embedding run is killed, the next one has to wait 15 minutes. Stopping it with Ctrl+C has no wait.
-- The confidence is the AI's own opinion of itself, and the 0.7 is a starting point. It gets tuned on
-  the labelled posts later.
+- The confidence is the AI's own opinion of itself. My posts could not show which limit is best, so the 0.7 is
+  still a choice and not a measured number.
 - The AI does not always give the same photo the same confidence. A horse in thick fog got 0.4 in one
   run and 0.85 in another, so it is flagged in some runs and not in others.
 - The budget is checked before each call, so a run can go over it by the price of one call.
 - If the job is killed while it is on a photo, that photo is left alone for 15 minutes. After that, the
   next run picks it up.
 - A call that times out is logged with a cost of 0, because Google did not say how many tokens it used.
-- The answer key is one person's judgement, on a small and mostly animal set of photos.
+- The answer key is one person's judgement, on a small and mostly animal set of photos. A score of 93% there does
+  not promise 93% on other photos.
 - The database password in `docker-compose.yml` is for local use only. Postgres and the app are
   reachable only from your own machine.
 
